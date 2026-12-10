@@ -1,131 +1,3 @@
-const ITEMS = [
-  { r: 17, c1: '#e09f5a', c2: '#7c3f11', rim: '#f5cba7', t: '1', s: 2, sec: 2 },
-  { r: 23, c1: '#e2e8f0', c2: '#475569', rim: '#f8fafc', t: '5', s: 4, sec: 2.5 },
-  { r: 30, c1: '#fde047', c2: '#a16207', rim: '#fef08a', t: '10', s: 8, sec: 3 },
-  { r: 37, c1: '#38bdf8', c2: '#0369a1', rim: '#bae6fd', t: '50', s: 16, sec: 4 },
-  { r: 45, c1: '#34d399', c2: '#065f46', rim: '#a7f3d0', t: '100', s: 32, sec: 5 },
-  { r: 54, c1: '#fb7185', c2: '#9f1239', rim: '#fecdd3', t: '500', s: 64, sec: 6 },
-  { r: 64, c1: '#c084fc', c2: '#581c87', rim: '#e9d5ff', t: '1K', s: 128, sec: 7 },
-  { r: 75, c1: '#fb923c', c2: '#9a3412', rim: '#fed7aa', t: '5K', s: 256, sec: 8 },
-  { r: 88, c1: '#f87171', c2: '#7f1d1d', rim: '#fef08a', t: '10K', s: 512, sec: 10 }
-];
-
-const RANKS = [
-  { min: 0, title: '🥉 Медный ученик' },
-  { min: 500, title: '🥈 Серебряный искатель' },
-  { min: 1500, title: '🥇 Золотой меняла' },
-  { min: 4000, title: '💎 Алмазный магнат' },
-  { min: 10000, title: '👑 Король казны' },
-  { min: 25000, title: '🐉 Повелитель золота' }
-];
-
-const DIFFS = [
-  { name: '🟢 Новичок', dy: 65, grav: 950, mult: 1, startSec: 150, secMult: 1.3, weights: [22, 24, 24, 18, 12] },
-  { name: '🟡 Мастер', dy: 80, grav: 1150, mult: 1, startSec: 120, secMult: 1.0, weights: [30, 26, 22, 14, 8] },
-  { name: '🔴 Хардкор x1.5', dy: 105, grav: 1350, mult: 1.5, startSec: 90, secMult: 0.75, weights: [40, 30, 18, 9, 3] }
-];
-
-document.getElementById('evo-bar').innerHTML = ITEMS.map((it, i) => 
-  `<span class="evo-coin" style="background:${it.c1};color:#1a1c2c">${it.t}</span>${i < ITEMS.length - 1 ? '<small>›</small>' : ''}`
-).join('');
-
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), wrap = document.getElementById('wrap');
-const W = 372, H = 476;
-let diffIdx = 1, curRankIdx = 0, timeLeft = 120, lastTick = Date.now(), started = false;
-let coins = new Array(), fx = new Array(), parts = new Array();
-let score = 0, best = Number(localStorage.getItem('cm_best') || 0), combo = 0;
-let cur = 0, nxt = 0, dropX = W / 2, canDrop = true, over = false, hammerMode = false;
-let actx = null, soundOn = true, bgmTimer = null, stepIdx = 0;
-let lastSpawned = -1, repeatCount = 0;
-document.getElementById('bs').innerText = best;
-
-const NOTES = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 349.23, 440.00, 523.25, 440.00, 349.23];
-
-function initAudio() {
-  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state === 'suspended') actx.resume();
-  if (!bgmTimer) {
-    bgmTimer = setInterval(() => {
-      if (!soundOn || over || document.hidden) return;
-      try {
-        const o = actx.createOscillator(), g = actx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(NOTES[stepIdx % NOTES.length], actx.currentTime);
-        g.gain.setValueAtTime(0.035, actx.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.0008, actx.currentTime + 0.42);
-        o.connect(g); g.connect(actx.destination);
-        o.start(); o.stop(actx.currentTime + 0.43);
-        stepIdx++;
-      } catch (e) {}
-    }, 450);
-  }
-}
-
-function toggleMusic() {
-  soundOn = !soundOn;
-  document.getElementById('mute-btn').innerText = soundOn ? '🔊' : '🔇';
-  if (soundOn) initAudio();
-}
-
-function beep(lv, cmb = 1) {
-  if (!soundOn) return;
-  try {
-    initAudio();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.frequency.setValueAtTime(280 + lv * 60 + cmb * 40, actx.currentTime);
-    o.frequency.exponentialRampToValueAtTime(600 + lv * 75, actx.currentTime + 0.13);
-    g.gain.setValueAtTime(0.14, actx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.14);
-    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.14);
-  } catch (e) {}
-}
-
-function rnd() {
-  const weights = DIFFS[diffIdx].weights;
-  let lv = 0;
-  do {
-    let r = Math.random() * 100, sum = 0;
-    for (let i = 0; i < weights.length; i++) {
-      sum += weights[i];
-      if (r < sum) { lv = i; break; }
-    }
-  } while (lv === lastSpawned && repeatCount >= 1);
-  repeatCount = (lv === lastSpawned) ? repeatCount + 1 : 0;
-  lastSpawned = lv;
-  return lv;
-}
-
-function cycleDifficulty() {
-  diffIdx = (diffIdx + 1) % DIFFS.length;
-  document.getElementById('diff-btn').innerText = DIFFS[diffIdx].name;
-  resetGame();
-}
-
-function updateTimerUI() {
-  const sec = Math.max(0, Math.ceil(timeLeft));
-  const m = String(Math.floor(sec / 60)).padStart(2, '0');
-  const s = String(sec % 60).padStart(2, '0');
-  const el = document.getElementById('timer-box');
-  el.innerText = `⏱ ${m}:${s}`;
-  el.classList.toggle('low', sec <= 15);
-}
-
-function endGame(reasonTitle, isTimeOut = false) {
-  over = true;
-  document.getElementById('over-title').innerText = reasonTitle;
-  document.getElementById('fsc').innerText = score;
-  document.getElementById('final-rank').innerText = 'Ваш ранг: ' + RANKS[curRankIdx].title;
-  document.getElementById('extra-time-btn').style.display = isTimeOut ? 'inline-block' : 'none';
-  document.getElementById('over').style.display = 'flex';
-}
-
-function addExtraTime() {
-  timeLeft = 30;
-  over = false;
-  lastTick = Date.now();
-  document.getElementById('over').style.display = 'none';
-  updateTimerUI();
-}
 function checkRank() {
   let newRank = 0;
   for (let i = RANKS.length - 1; i >= 0; i--) {
@@ -143,7 +15,11 @@ function checkRank() {
 
 function updUI() {
   document.getElementById('sc').innerText = score;
-  if (score > best) { best = score; localStorage.setItem('cm_best', best); document.getElementById('bs').innerText = best; }
+  if (score > best) {
+    best = score;
+    localStorage.setItem('cm_best', best);
+    document.getElementById('bs').innerText = best;
+  }
   checkRank();
   const el = document.getElementById('next-p');
   el.style.background = `radial-gradient(circle at 30% 30%, ${ITEMS[nxt].c1}, ${ITEMS[nxt].c2})`;
@@ -174,7 +50,7 @@ function step() {
     if (timeLeft <= 0) {
       timeLeft = 0;
       updateTimerUI();
-      endGame('Время вышло!', true);
+      endGame('Время вышло!');
       return;
     }
   }
@@ -233,7 +109,7 @@ function step() {
   }
   for (let c of coins) {
     if (now - c.born > 1800 && c.y - c.r < dCfg.dy && Math.hypot(c.vx, c.vy) < 18) {
-      endGame('Стакан переполнен!', false);
+      endGame('Стакан переполнен!');
       break;
     }
   }
