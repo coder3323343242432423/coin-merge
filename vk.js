@@ -488,24 +488,11 @@ function renderDJTracksList() {
   const btnText = isBusy ? 'В очередь 50 💎' : '50 💎';
   listEl.innerHTML = currentSearchTracks.map(function(tr, idx) {
     const imgHtml = tr.cover ? '<img src="' + tr.cover + '" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex-shrink:0;">' : '';
-    return '<div class="dj-track" style="gap:8px;">' + imgHtml + '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(tr.title) + '</div><div style="font-size:10px;color:#34d399;">Полный трек • ' + tr.dur + '</div></div><button onclick="orderDJTrack(' + idx + ')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11px;border-radius:8px;">' + btnText + '</button></div>';
+    return '<div class="dj-track" style="gap:8px;">' + imgHtml + '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(tr.title) + '</div><div style="font-size:10px;color:#34d399;">(tr.isFull ? 'Полный трек • ' : 'Фрагмент • ') + tr.dur + '</div></div><button onclick="orderDJTrack(' + idx + ')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11px;border-radius:8px;">' + btnText + '</button></div>';
   }).join('');
 }
 
-let activeAudiusNode = '';
-
-async function getAudiusNode() {
-  if (activeAudiusNode) return activeAudiusNode;
-  try {
-    const r = await fetch('https://api.' + 'audius.co');
-    const j = await r.json();
-    if (j && Array.isArray(j.data) && j.data.length > 0) {
-      activeAudiusNode = j.data[Math.floor(Math.random() * Math.min(5, j.data.length))];
-      return activeAudiusNode;
-    }
-  } catch (e) {}
-  return 'https://discoveryprovider.' + 'audius.co';
-}
+const WORKER_MUSIC_URL = 'https://royal-feather-261b.' + 'govno5ebanoe.workers.dev';
 
 function fallbackItunesSearch(q) {
   const cbName = 'itunesCb_' + Date.now();
@@ -514,7 +501,7 @@ function fallbackItunesSearch(q) {
     delete window[cbName];
     if (script.parentNode) script.parentNode.removeChild(script);
     currentSearchTracks = (data && data.results ? data.results : []).filter(function(x) { return x.previewUrl; }).map(function(x) {
-      return { id: String(x.trackId), title: x.artistName + ' — ' + x.trackName, dur: '00:30 (фрагмент)', url: x.previewUrl, cover: x.artworkUrl60 || '' };
+      return { id: String(x.trackId), title: x.artistName + ' — ' + x.trackName, dur: '00:30 (фрагмент)', isFull: false, url: x.previewUrl, cover: x.artworkUrl60 || '' };
     });
     renderDJTracksList();
   };
@@ -535,31 +522,18 @@ async function searchRealTracks(customQuery) {
   listEl.innerHTML = '<div style="color:#7dd3fc;text-align:center;padding:15px;font-size:12px;">🔍 Ищем полные треки...</div>';
 
   try {
-    const node = await getAudiusNode();
-    const ctrl = new AbortController();
-    const tid = setTimeout(function() { ctrl.abort(); }, 4500);
-    const res = await fetch(node + '/v1/tracks/search?query=' + encodeURIComponent(q) + '&app_name=CoinMergeVK&limit=15', { signal: ctrl.signal });
-    clearTimeout(tid);
+    const res = await fetch(WORKER_MUSIC_URL + '/?search=' + encodeURIComponent(q));
     const json = await res.json();
-    const rawList = (json && Array.isArray(json.data) ? json.data : []).filter(function(x) { return x && x.id && x.duration > 35; });
-    if (rawList.length > 0) {
-      currentSearchTracks = rawList.map(function(x) {
+    if (json && Array.isArray(json.tracks) && json.tracks.length > 0) {
+      currentSearchTracks = json.tracks.map(function(x) {
         const sec = Math.round(x.duration || 180);
         const durStr = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
-        const artist = (x.user && x.user.name) ? x.user.name : 'Artist';
-        const cover = (x.artwork && (x.artwork['150x150'] || x.artwork['480x480'])) ? (x.artwork['150x150'] || x.artwork['480x480']) : '';
-        return {
-          id: String(x.id),
-          title: artist + ' — ' + x.title,
-          dur: durStr,
-          url: node + '/v1/tracks/' + encodeURIComponent(x.id) + '/stream?app_name=CoinMergeVK',
-          cover: cover
-        };
+        return { id: x.id, title: x.title, dur: durStr, isFull: true, url: x.streamUrl, cover: x.cover || '' };
       });
       renderDJTracksList();
       return;
     }
-  } catch (e) { activeAudiusNode = ''; }
+  } catch (e) {}
 
   fallbackItunesSearch(q);
 }
