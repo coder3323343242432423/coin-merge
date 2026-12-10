@@ -112,14 +112,18 @@ const NTFY_TOPIC = '/coin_merge_vk_54955710_live_v2';
 async function cloudGet(url) {
   const key = (url.split('#')[1]) || 'all';
   try {
-    const r = await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + key + '/json?poll=1&since=all&t=' + Date.now());
+    const r = await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + key + '/json?poll=1&since=24h&t=' + Date.now());
     if (!r.ok) return null;
     const txt = await r.text();
     const lines = txt.trim().split('\n').filter(Boolean);
-    if (lines.length === 0) return null;
-    const last = JSON.parse(lines[lines.length - 1]);
-    return (last && last.message) ? JSON.parse(last.message) : null;
-  } catch (e) { return null; }
+    for (let i = lines.length - 1; i >= 0; i--) {
+      try {
+        const obj = JSON.parse(lines[i]);
+        if (obj && obj.message) return JSON.parse(obj.message);
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return null;
 }
 
 async function cloudSave(url, data) {
@@ -131,7 +135,6 @@ async function cloudSave(url, data) {
     });
   } catch (e) {}
 }
-
 
 async function fetchVKUser() {
   if (!window.vkBridge) return;
@@ -148,6 +151,7 @@ async function fetchVKUser() {
       localStorage.setItem('cm_player_name', playerProfile.name); localStorage.setItem('cm_player_photo', playerProfile.photo);
       localStorage.setItem('cm_player_sex', String(playerProfile.sex)); localStorage.setItem('cm_player_bdate', playerProfile.bdate);
       CrystalVault.loadLocal();
+      if (CrystalVault.get() > 0) addCrystalsToUser(playerProfile.id, 0);
       const st = await vkBridge.send('VKWebAppStorageGet', { keys: ['cm_crystals'] }).catch(() => null);
       if (st && st.keys && st.keys[0]) {
         const vkVal = Number(st.keys[0].value) || 0;
@@ -156,6 +160,7 @@ async function fetchVKUser() {
           vkBridge.send('VKWebAppStorageSet', { key: 'cm_crystals', value: String(CrystalVault.get()) }).catch(() => {});
         }
       }
+    }
   } catch (e) {}
 }
 
