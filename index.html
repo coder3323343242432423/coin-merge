@@ -4,23 +4,170 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Эволюция Монет — ВК</title>
-  <link rel="stylesheet" href="style.css">
-
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0; background: radial-gradient(circle at top, #252942, #131522);
+      color: #fff; font-family: 'Segoe UI', sans-serif; display: flex;
+      flex-direction: column; align-items: center; justify-content: center;
+      height: 100vh; overflow: hidden;
+    }
+    .rank-bar {
+      width: 380px; display: flex; justify-content: space-between; align-items: center;
+      background: #292d42; padding: 7px 12px; border-radius: 12px;
+      margin-bottom: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    #rank-badge { font-size: 13px; font-weight: bold; color: #ffd166; }
+    #timer-box {
+      font-size: 15px; font-weight: 900; color: #34d399;
+      background: rgba(0,0,0,0.25); padding: 3px 10px; border-radius: 8px;
+    }
+    #timer-box.low { color: #ff5a5f; animation: pulse 0.8s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    #diff-btn { flex: none; padding: 5px 10px; font-size: 12px; border-radius: 8px; background: #3b4262; color: #fff; }
+    .top {
+      width: 380px; display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; background: #292d42; padding: 8px 12px; border-radius: 12px;
+      margin-bottom: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .stat { font-size: 11px; color: #a0a8c0; min-width: 60px; }
+    .stat span { display: block; font-size: 17px; font-weight: bold; color: #ffd166; }
+    .next { text-align: center; font-size: 11px; color: #a0a8c0; }
+    #next-p {
+      width: 32px; height: 32px; border-radius: 50%; margin: 2px auto 0;
+      display: flex; align-items: center; justify-content: center; font-size: 12px;
+      font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+      border: 2px solid rgba(255,255,255,0.5); box-shadow: inset 0 -3px 6px rgba(0,0,0,0.4);
+    }
+    .icon-btn { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; background: #3b4262; color: #fff; font-size: 15px; border-radius: 10px; }
+    .evo {
+      width: 380px; display: flex; justify-content: space-between; align-items: center;
+      background: rgba(41,45,66,0.65); padding: 5px 10px; border-radius: 8px; margin-bottom: 6px;
+    }
+    .evo small { color: #6c7596; font-size: 10px; }
+    .evo-coin {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 24px; height: 24px; border-radius: 50%; font-size: 10px; font-weight: 900;
+      box-shadow: inset 0 -2px 3px rgba(0,0,0,0.3);
+    }
+    #wrap {
+      position: relative; width: 380px; height: 480px;
+      background: linear-gradient(180deg, #1f2235 0%, #282c44 100%);
+      border: 4px solid #4a5173; border-top: none; border-radius: 0 0 16px 16px;
+      cursor: pointer; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    #wrap.hammer-mode { cursor: crosshair; border-color: #ff5a5f; box-shadow: 0 0 20px rgba(255,90,95,0.4); }
+    .btns { width: 380px; margin-top: 8px; display: flex; gap: 8px; }
+    button { flex: 1; padding: 11px 6px; border: none; border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
+    button:active { transform: scale(0.96); }
+    #shake { background: linear-gradient(135deg, #f77f00, #fcbf49); color: #1a1c2c; }
+    #hammer { background: linear-gradient(135deg, #e63946, #ff758f); color: #fff; }
+    #hammer.active { outline: 3px solid #fff; }
+    #rst { flex: 0.6; background: #3b4262; color: #fff; }
+    #over, #lb-modal {
+      position: absolute; inset: 0; background: rgba(16,18,28,0.95);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; z-index: 20; padding: 8px;
+    }
+    .lb-card {
+      background: #292d42; width: 364px; max-height: 466px; padding: 12px; border-radius: 16px;
+      border: 2px solid #4a5173; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: flex; flex-direction: column;
+    }
+    #lb-list {
+      display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+      max-height: 270px; padding-right: 3px; margin-bottom: 8px;
+    }
+    #lb-list::-webkit-scrollbar { width: 4px; }
+    #lb-list::-webkit-scrollbar-thumb { background: #4a5173; border-radius: 4px; }
+    .lb-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: #1f2235; padding: 6px 8px; border-radius: 11px;
+      text-decoration: none; color: #fff; transition: background 0.15s; flex-shrink: 0;
+    }
+    .lb-row:hover { background: #262a42; }
+    .lb-row.elite-1 { background: linear-gradient(90deg, rgba(255,209,102,0.22), #1f2235); border: 1.5px solid #ffd166 !important; }
+    .lb-row.elite-2 { background: linear-gradient(90deg, rgba(226,232,240,0.16), #1f2235); border: 1.5px solid #cbd5e1 !important; }
+    .lb-row.elite-3 { background: linear-gradient(90deg, rgba(224,159,90,0.18), #1f2235); border: 1.5px solid #e09f5a !important; }
+    .lb-row.dev-row {
+      background: linear-gradient(90deg, rgba(230, 57, 70, 0.28), rgba(31, 34, 53, 0.95)) !important;
+      border: 1.5px solid #ff4d5a !important;
+      box-shadow: 0 0 10px rgba(255, 77, 90, 0.35);
+    }
+    .lb-rank-num { width: 26px; font-size: 12px; font-weight: 900; text-align: center; flex-shrink: 0; color: #a0a8c0; }
+    .lb-user { display: flex; align-items: center; gap: 7px; text-align: left; flex: 1; min-width: 0; }
+    .lb-ava { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #4a5173; flex-shrink: 0; }
+    .elite-1 .lb-ava { border-color: #ffd166; }
+    .elite-2 .lb-ava { border-color: #cbd5e1; }
+    .elite-3 .lb-ava { border-color: #e09f5a; }
+    .dev-row .lb-ava { border-color: #ff4d5a !important; }
+    .lb-info { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+    .lb-name { font-size: 12.5px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dev-row .lb-name { color: #ff6b76; }
+    .lb-badges-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+    .elite-badge {
+      flex-shrink: 0; background: #ffd166; color: #1a1c2c; font-size: 8px; font-weight: 900;
+      padding: 1px 4px; border-radius: 4px; text-transform: uppercase;
+    }
+    .dev-badge {
+      flex-shrink: 0; background: #e63946; color: #fff; font-size: 8px; font-weight: 800;
+      padding: 1px 4px; border-radius: 4px; text-transform: uppercase;
+    }
+    .lb-sub { font-size: 9.5px; color: #a0a8c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-score {
+      flex-shrink: 0; color: #ffd166; font-weight: 900; font-size: 13.5px;
+      text-align: right; max-width: 80px;
+    }
+    .lb-divider {
+      font-size: 10px; color: #a0a8c0; text-transform: uppercase; letter-spacing: 0.8px;
+      margin: 2px 0; font-weight: bold;
+    }
+    #my-pos-box {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1.5px solid #38bdf8;
+      border-radius: 10px;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+  </style>
 </head>
 <body>
+  <div class="rank-bar">
+    <div id="rank-badge">🥉 Медный ученик</div>
+    <div id="timer-box">⏱ 02:00</div>
+    <button id="diff-btn" onclick="cycleDifficulty()">🟡 Мастер</button>
+  </div>
   <div class="top">
     <div class="stat">Монеты<span id="sc">0</span></div>
     <div class="stat">Рекорд<span id="bs">0</span></div>
     <div class="next">Следующая<div id="next-p"></div></div>
+    <button class="icon-btn" onclick="openLeaderboard()" title="Топ-100 игроков">🏆</button>
+    <button class="icon-btn" onclick="shareScore()" title="Поделиться">📢</button>
+    <button class="icon-btn" id="mute-btn" onclick="toggleMusic()" title="Музыка">🔊</button>
   </div>
   <div class="evo" id="evo-bar"></div>
   <div id="wrap">
-    <canvas id="cv" width="372" height="496"></canvas>
+    <canvas id="cv" width="372" height="476"></canvas>
     <div id="over">
-      <h2 style="color:#ff5a5f;margin:0 0 10px">Стакан переполнен!</h2>
+      <h2 id="over-title" style="color:#ff5a5f;margin:0 0 8px">Стакан переполнен!</h2>
+      <div id="final-rank" style="font-size:15px;color:#ffd166;margin-bottom:8px"></div>
       <p style="font-size:18px;margin:0 0 16px">Результат: <b id="fsc">0</b></p>
       <button onclick="shareScore()" style="background:#4bb34b;color:#fff;flex:none;padding:12px 22px;margin-bottom:10px">📢 Поделиться рекордом</button>
       <button onclick="resetGame()" style="background:#fcbf49;color:#1a1c2c;flex:none;padding:12px 26px">Играть снова</button>
+    </div>
+    <div id="lb-modal">
+      <div class="lb-card">
+        <h2 style="margin:0 0 2px;color:#ffd166;font-size:17px;">👑 Элита и Топ-100</h2>
+        <div id="lb-updated" style="font-size:10px;color:#a0a8c0;margin-bottom:8px;">Обновляется каждые 5 мин</div>
+        <div id="lb-list">Загрузка...</div>
+        <div id="my-pos-box">Ваша позиция: <b>—</b></div>
+        <button onclick="document.getElementById('lb-modal').style.display='none'" style="background:#fcbf49;color:#1a1c2c;padding:8px 24px;flex:none;">Закрыть</button>
+      </div>
     </div>
   </div>
   <div class="btns">
