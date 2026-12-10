@@ -228,8 +228,13 @@ async function buyCrystalPack(itemId, amount) {
     return;
   }
   vkBridge.send('VKWebAppShowOrderBox', { type: 'item', item: itemId })
-    .then(async d => { if (d && d.status === 'success') { await addCrystalsToUser(playerProfile.id, amount); alert('Начислено ' + amount + ' 💎!'); } })
-    .catch(() => alert('Оплата отменена.'));
+    .then(async function(d) {
+      if (d && (d.success === true || d.status === 'success')) {
+        await addCrystalsToUser(playerProfile.id, amount);
+        alert('Успешно! Начислено ' + amount + ' 💎!');
+      }
+    })
+    .catch(function() { alert('Оплата отменена.'); });
 }
 function getLocalDateStrings() {
   const now = new Date();
