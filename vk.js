@@ -210,7 +210,7 @@ async function addCrystalsToUser(targetUid, delta) {
   bank[targetUid] = { v: finalVal, s: CrystalVault.signForCloud(targetUid, finalVal) };
   await cloudSave(BANK_URL, bank);
   return finalVal;
-}*
+}
 
 function openShop() {
   document.getElementById('shop-modal').style.display = 'flex';
