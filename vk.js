@@ -107,52 +107,31 @@ function escapeHTML(str) {
 }
 
 
-const NTFY_TOPIC = '/coin_merge_vk_54955710_sync_v1';
+const NTFY_TOPIC = '/coin_merge_vk_54955710_live_v2';
 
 async function cloudGet(url) {
-  const parts = url.split('#');
-  const cleanUrl = parts[0], key = parts[1];
+  const key = (url.split('#')[1]) || 'all';
   try {
-    const r = await fetch(cleanUrl + '?t=' + Date.now(), { mode: 'cors', headers: { 'Accept': 'application/json' } });
-    if (r.ok) {
-      const all = await r.json();
-      return (all && key) ? (all[key] || null) : all;
-    }
-  } catch (e) {}
-  try {
-    const r2 = await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + (key || 'all') + '/json?poll=1&since=24h');
-    if (r2.ok) {
-      const txt = await r2.text();
-      const lines = txt.trim().split('\n').filter(Boolean);
-      if (lines.length > 0) {
-        const last = JSON.parse(lines[lines.length - 1]);
-        if (last && last.message) return JSON.parse(last.message);
-      }
-    }
-  } catch (e) {}
-  return null;
+    const r = await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + key + '/json?poll=1&since=all&t=' + Date.now());
+    if (!r.ok) return null;
+    const txt = await r.text();
+    const lines = txt.trim().split('\n').filter(Boolean);
+    if (lines.length === 0) return null;
+    const last = JSON.parse(lines[lines.length - 1]);
+    return (last && last.message) ? JSON.parse(last.message) : null;
+  } catch (e) { return null; }
 }
 
 async function cloudSave(url, data) {
-  const parts = url.split('#');
-  const cleanUrl = parts[0], key = parts[1];
+  const key = (url.split('#')[1]) || 'all';
   try {
-    const cur = (await cloudGet(cleanUrl)) || {};
-    if (key) cur[key] = data;
-    await fetch(cleanUrl, {
-      method: 'PUT',
-      mode: 'cors',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(key ? cur : data)
-    });
-  } catch (e) {}
-  try {
-    await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + (key || 'all'), {
+    await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + key, {
       method: 'POST',
       body: JSON.stringify(data)
     });
   } catch (e) {}
 }
+
 
 async function fetchVKUser() {
   if (!window.vkBridge) return;
