@@ -492,6 +492,42 @@ function renderDJTracksList() {
   }).join('');
 }
 
+let activeAudiusNode = '';
+
+async function getAudiusNode() {
+  if (activeAudiusNode) return activeAudiusNode;
+  try {
+    const r = await fetch('https://api.' + 'audius.co');
+    const j = await r.json();
+    if (j && Array.isArray(j.data) && j.data.length > 0) {
+      activeAudiusNode = j.data[Math.floor(Math.random() * Math.min(5, j.data.length))];
+      return activeAudiusNode;
+    }
+  } catch (e) {}
+  return 'https://discoveryprovider.' + 'audius.co';
+}
+
+function fallbackItunesSearch(q) {
+  const cbName = 'itunesCb_' + Date.now();
+  const script = document.createElement('script');
+  window[cbName] = function(data) {
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+    currentSearchTracks = (data && data.results ? data.results : []).filter(function(x) { return x.previewUrl; }).map(function(x) {
+      return { id: String(x.trackId), title: x.artistName + ' — ' + x.trackName, dur: '00:30 (фрагмент)', url: x.previewUrl, cover: x.artworkUrl60 || '' };
+    });
+    renderDJTracksList();
+  };
+  script.onerror = function() {
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+    currentSearchTracks = new Array();
+    renderDJTracksList();
+  };
+  script.src = 'https://itunes.' + 'apple' + '.com/search?term=' + encodeURIComponent(q) + '&country=RU&media=music&entity=song&limit=15&callback=' + cbName;
+  document.body.appendChild(script);
+}
+
 async function searchRealTracks(customQuery) {
   const inp = document.getElementById('dj-search-inp');
   const q = (customQuery || (inp && inp.value.trim()) || 'Phonk');
@@ -499,23 +535,33 @@ async function searchRealTracks(customQuery) {
   listEl.innerHTML = '<div style="color:#7dd3fc;text-align:center;padding:15px;font-size:12px;">🔍 Ищем полные треки...</div>';
 
   try {
-    const res = await fetch(AUDIUS_HOST + '/v1/tracks/search?query=' + encodeURIComponent(q) + '&app_name=CoinMergeVK&limit=15');
+    const node = await getAudiusNode();
+    const ctrl = new AbortController();
+    const tid = setTimeout(function() { ctrl.abort(); }, 4500);
+    const res = await fetch(node + '/v1/tracks/search?query=' + encodeURIComponent(q) + '&app_name=CoinMergeVK&limit=15', { signal: ctrl.signal });
+    clearTimeout(tid);
     const json = await res.json();
-    currentSearchTracks = (json && Array.isArray(json.data) ? json.data : []).filter(function(x) { return x && x.id && x.duration > 35; }).map(function(x) {
-      const sec = Math.round(x.duration || 180);
-      const durStr = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
-      const artist = (x.user && x.user.name) ? x.user.name : 'Artist';
-      const cover = (x.artwork && (x.artwork['150x150'] || x.artwork['480x480'])) ? (x.artwork['150x150'] || x.artwork['480x480']) : '';
-      return {
-        id: String(x.id),
-        title: artist + ' — ' + x.title,
-        dur: durStr,
-        url: AUDIUS_HOST + '/v1/tracks/' + encodeURIComponent(x.id) + '/stream?app_name=CoinMergeVK',
-        cover: cover
-      };
-    });
-  } catch (e) { currentSearchTracks = new Array(); }
-  renderDJTracksList();
+    const rawList = (json && Array.isArray(json.data) ? json.data : []).filter(function(x) { return x && x.id && x.duration > 35; });
+    if (rawList.length > 0) {
+      currentSearchTracks = rawList.map(function(x) {
+        const sec = Math.round(x.duration || 180);
+        const durStr = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+        const artist = (x.user && x.user.name) ? x.user.name : 'Artist';
+        const cover = (x.artwork && (x.artwork['150x150'] || x.artwork['480x480'])) ? (x.artwork['150x150'] || x.artwork['480x480']) : '';
+        return {
+          id: String(x.id),
+          title: artist + ' — ' + x.title,
+          dur: durStr,
+          url: node + '/v1/tracks/' + encodeURIComponent(x.id) + '/stream?app_name=CoinMergeVK',
+          cover: cover
+        };
+      });
+      renderDJTracksList();
+      return;
+    }
+  } catch (e) { activeAudiusNode = ''; }
+
+  fallbackItunesSearch(q);
 }
 
 function openDJ() {
