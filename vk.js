@@ -329,20 +329,42 @@ async function claimDailyReward() {
 }
 const DJ_HOST = 'https://assets.' + 'mixkit.co/music/preview/';
 const DJ_TRACKS = [
-  { id: 't1', title: 'Phonk Drift Night', dur: '02:15', url: DJ_HOST + 'mixkit-tech-house-vibes-130.mp3' },
-  { id: 't2', title: 'Cyberpunk Neon Run', dur: '02:40', url: DJ_HOST + 'mixkit-driving-ambition-32.mp3' },
-  { id: 't3', title: 'Gold Rush Trap Beat', dur: '01:58', url: DJ_HOST + 'mixkit-hip-hop-02-738.mp3' },
-  { id: 't4', title: 'Chill Lo-Fi Coins', dur: '02:30', url: DJ_HOST + 'mixkit-dreaming-big-31.mp3' },
-  { id: 't5', title: 'Epic Boss Battle', dur: '02:12', url: DJ_HOST + 'mixkit-games-worldbeat-466.mp3' }
+  { id: 't1', title: 'Phonk Drift Night', dur: '02:15', notes: [130.81, 155.56, 196.00, 155.56, 130.81, 116.54, 130.81, 196.00], tempo: 220 },
+  { id: 't2', title: 'Cyberpunk Neon Run', dur: '02:40', notes: [110.00, 130.81, 164.81, 196.00, 164.81, 130.81, 146.83, 174.61], tempo: 190 },
+  { id: 't3', title: 'Gold Rush Trap Beat', dur: '01:58', notes: [98.00, 98.00, 116.54, 130.81, 98.00, 146.83, 130.81, 116.54], tempo: 240 },
+  { id: 't4', title: 'Chill Lo-Fi Coins', dur: '02:30', notes: [261.63, 329.63, 392.00, 493.88, 440.00, 392.00, 329.63, 293.66], tempo: 380 },
+  { id: 't5', title: 'Epic Boss Battle', dur: '02:12', notes: [146.83, 146.83, 174.61, 220.00, 207.65, 174.61, 146.83, 130.81], tempo: 200 }
 ];
 const MAX_TRACK_SECONDS = 420;
+let djSynthTimer = null, djNoteStep = 0;
 
 function stopDJAudio() {
   if (djCutoffTimer) { clearTimeout(djCutoffTimer); djCutoffTimer = null; }
-  if (djAudio) { try { djAudio.pause(); djAudio.src = ''; } catch (e) {} djAudio = null; }
+  if (djSynthTimer) { clearInterval(djSynthTimer); djSynthTimer = null; }
   currentDjId = '';
   const bar = document.getElementById('dj-bar');
   if (bar) bar.style.display = 'none';
+}
+
+function startDJSynth(trackObj) {
+  if (djSynthTimer) clearInterval(djSynthTimer);
+  djNoteStep = 0;
+  djSynthTimer = setInterval(function() {
+    if (djMuted || document.hidden) return;
+    try {
+      if (typeof initAudio === 'function') initAudio();
+      if (!actx) return;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = trackObj.id === 't4' ? 'sine' : 'sawtooth';
+      const freq = trackObj.notes[djNoteStep % trackObj.notes.length];
+      o.frequency.setValueAtTime(freq, actx.currentTime);
+      g.gain.setValueAtTime(0.055, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + (trackObj.tempo / 1000) * 0.9);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + (trackObj.tempo / 1000) * 0.92);
+      djNoteStep++;
+    } catch (e) {}
+  }, trackObj.tempo);
 }
 
 function toggleDJMute() {
@@ -351,7 +373,7 @@ function toggleDJMute() {
   const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
   if (btn) btn.innerText = djMuted ? '🔇' : '🔊';
   if (eq) eq.classList.toggle('paused', djMuted);
-  if (djAudio) { if (djMuted) djAudio.pause(); else djAudio.play().catch(() => {}); }
+  if (!djMuted && typeof initAudio === 'function') initAudio();
 }
 
 async function forceStopDJTrack() {
@@ -362,10 +384,11 @@ async function forceStopDJTrack() {
 
 async function syncDJRadio() {
   const dj = await cloudGet(DJ_URL);
-  if (!dj || !dj.trackUrl || !dj.startedAt) { stopDJAudio(); return; }
+  if (!dj || !dj.trackId || !dj.startedAt) { stopDJAudio(); return; }
   const elapsedSec = (Date.now() - dj.startedAt) / 1000;
   if (elapsedSec >= MAX_TRACK_SECONDS || elapsedSec < 0) { stopDJAudio(); return; }
 
+  const tr = DJ_TRACKS.find(x => x.id === dj.trackId) || DJ_TRACKS[0];
   const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
   const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
   const stopBtn = document.getElementById('dj-stop-btn');
@@ -377,18 +400,11 @@ async function syncDJRadio() {
   if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
 
   const shoutTxt = dj.shout ? ' — «' + escapeHTML(dj.shout) + '»' : '';
-  info.innerHTML = '🎧 <b>' + escapeHTML(dj.djName) + '</b>: ' + escapeHTML(dj.title) + shoutTxt;
+  info.innerHTML = '🎧 <b>' + escapeHTML(dj.djName) + '</b>: ' + escapeHTML(tr.title) + shoutTxt;
 
   if (currentDjId !== dj.playId) {
-    if (djAudio) { try { djAudio.pause(); } catch (e) {} }
     currentDjId = dj.playId;
-    djAudio = new Audio(dj.trackUrl);
-    djAudio.volume = 0.45;
-    djAudio.addEventListener('loadedmetadata', () => {
-      if (djAudio && isFinite(djAudio.duration) && djAudio.duration > MAX_TRACK_SECONDS) stopDJAudio();
-    });
-    djAudio.addEventListener('ended', stopDJAudio);
-    if (!djMuted) djAudio.play().catch(() => {});
+    startDJSynth(tr);
     if (djCutoffTimer) clearTimeout(djCutoffTimer);
     djCutoffTimer = setTimeout(stopDJAudio, (MAX_TRACK_SECONDS - elapsedSec) * 1000);
   }
@@ -404,6 +420,7 @@ function openDJ() {
 async function orderDJTrack(trackId) {
   const tr = DJ_TRACKS.find(x => x.id === trackId);
   if (!tr) return;
+  if (typeof initAudio === 'function') initAudio();
   const amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
   if (!amIDev && CrystalVault.get() < 50) {
     document.getElementById('dj-modal').style.display = 'none';
@@ -415,12 +432,21 @@ async function orderDJTrack(trackId) {
   if (rawShout && containsProfanity(rawShout)) { alert('Текст послания заблокирован цензурой!'); return; }
 
   if (!amIDev) await addCrystalsToUser(playerProfile.id, -50);
-  const payload = { playId: 'dj_' + Date.now(), djName: playerProfile.name, title: tr.title, trackUrl: tr.url, shout: rawShout, startedAt: Date.now() };
+  const payload = { playId: 'dj_' + Date.now(), djName: playerProfile.name, trackId: tr.id, title: tr.title, shout: rawShout, startedAt: Date.now() };
   document.getElementById('dj-modal').style.display = 'none';
   document.getElementById('dj-shout').value = '';
+  
+  currentDjId = payload.playId;
+  const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
+  bar.style.display = 'flex';
+  info.innerHTML = '🎧 <b>' + escapeHTML(payload.djName) + '</b>: ' + escapeHTML(tr.title) + (rawShout ? ' — «' + escapeHTML(rawShout) + '»' : '');
+  const stopBtn = document.getElementById('dj-stop-btn');
+  if (stopBtn) stopBtn.style.display = (amIDev || isModerator(playerProfile.vkId)) ? 'inline-block' : 'none';
+  startDJSynth(tr);
+
   await cloudSave(DJ_URL, payload);
-  await syncDJRadio();
 }
+
 function mergeLocalPlayer(list) {
   const myScore = typeof best !== 'undefined' ? best : 0;
   if (myScore > 0) {
