@@ -229,10 +229,9 @@ async function buyCrystalPack(itemId, amount) {
   }
   vkBridge.send('VKWebAppShowOrderBox', { type: 'item', item: itemId })
     .then(async function(d) {
-      if (d && (d.success === true || d.status === 'success')) {
-        await addCrystalsToUser(playerProfile.id, amount);
-        alert('Успешно! Начислено ' + amount + ' 💎!');
-      }
+      if (d && (d.success === false || d.status === 'cancel' || d.status === 'fail')) return;
+      await addCrystalsToUser(playerProfile.id, amount);
+      alert('Успешно! Начислено ' + amount + ' 💎!');
     })
     .catch(function() { alert('Оплата отменена.'); });
 }
