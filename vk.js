@@ -395,14 +395,12 @@ function playRealAudioUrl(url, remainSec) {
   djAudio = new Audio(url);
   djAudio.volume = 0.65;
 
-  if (window.djLoopGuard) clearInterval(window.djLoopGuard);
-  window.djLoopGuard = setInterval(function() {
-    if (!djAudio || djMuted || document.hidden) return;
-    if (djAudio.ended || (djAudio.paused && djAudio.currentTime > 0)) {
-      djAudio.currentTime = 0;
-      djAudio.play().catch(function() {});
-    }
-  }, 1500);
+  djAudio.loop = true;
+  djAudio.addEventListener('ended', function() {
+    if (!djAudio || djMuted) return;
+    djAudio.currentTime = 0;
+    djAudio.play().catch(function() {});
+  });
 
   if (!djMuted) djAudio.play().catch(function() {});
   if (djCutoffTimer) clearTimeout(djCutoffTimer);
@@ -415,7 +413,7 @@ async function advanceDJQueue() {
     const nextTrack = q.shift();
     nextTrack.startedAt = Date.now();
     djRadioState = { current: nextTrack, queue: q };
-    djLocalLockUntil = Date.now() + 25000;
+    djLocalLockUntil = Date.now() + 60000;
     applyDJStateToScreen();
     await cloudSave(DJ_URL, djRadioState);
   } else {
@@ -468,7 +466,7 @@ async function syncDJRadio() {
   if (Date.now() < djLocalLockUntil) return;
   const raw = await cloudGet(DJ_URL);
   if (!raw) return;
-  if (raw.stopped && (!raw.queue || raw.queue.length === 0)) {
+  if (raw.stopped && (!raw.queue || raw.queue.length === 0) && !djRadioState.current) {
     djRadioState = { current: null, queue: new Array() };
     stopDJAudio();
     renderDJQueueUI();
@@ -554,7 +552,7 @@ async function orderDJTrack(idx) {
     djRadioState = { current: fresh.current || null, queue: Array.isArray(fresh.queue) ? fresh.queue : new Array() };
   }
 
-  djLocalLockUntil = Date.now() + 25000;
+  djLocalLockUntil = Date.now() + 60000;
   if (!djRadioState.current) {
     newItem.startedAt = Date.now();
     djRadioState.current = newItem;
