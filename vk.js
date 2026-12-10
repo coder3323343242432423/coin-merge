@@ -105,29 +105,22 @@ function containsProfanity(text) {
 function escapeHTML(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-const NTFY_TOPIC = '/coin_merge_vk_54955710_live_v2';
+const CF_DB_BASE = 'https://royal-feather-261b.' + 'govno5ebanoe.workers.dev';
 
 async function cloudGet(url) {
   const key = (url.split('#')[1]) || 'all';
   try {
-    const r = await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + key + '/json?poll=1&since=24h&t=' + Date.now());
+    const r = await fetch(CF_DB_BASE + '/?db_get=' + encodeURIComponent(key) + '&t=' + Date.now());
     if (!r.ok) return null;
-    const txt = await r.text();
-    const lines = txt.trim().split('\n').filter(Boolean);
-    for (let i = lines.length - 1; i >= 0; i--) {
-      try {
-        const obj = JSON.parse(lines[i]);
-        if (obj && obj.message) return JSON.parse(obj.message);
-      } catch (e) {}
-    }
-  } catch (e) {}
-  return null;
+    const data = await r.json();
+    return data || null;
+  } catch (e) { return null; }
 }
 
 async function cloudSave(url, data) {
   const key = (url.split('#')[1]) || 'all';
   try {
-    await fetch('https://ntfy.sh' + NTFY_TOPIC + '_' + key, {
+    await fetch(CF_DB_BASE + '/?db_set=' + encodeURIComponent(key), {
       method: 'POST',
       body: JSON.stringify(data)
     });
