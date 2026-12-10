@@ -8,25 +8,59 @@ let playerProfile = {
   vkId: Number(localStorage.getItem('cm_vk_id') || 0),
   name: localStorage.getItem('cm_player_name') || (isVK ? 'Игрок ВК' : DEV_NAME),
   photo: localStorage.getItem('cm_player_photo') || DEFAULT_AVA,
-  sex: Number(localStorage.getItem('cm_player_sex') || 2)
+  sex: Number(localStorage.getItem('cm_player_sex') || 2),
+  bdate: localStorage.getItem('cm_player_bdate') || ''
 };
 localStorage.setItem('cm_player_id', playerProfile.id);
 
 const LB_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_top100_v1';
 const CHAT_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_global_chat_v1';
-const MOD_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_mod_system_v1';
+const MOD_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_mod_system_v2';
+const BANK_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_bank_v1';
+const DJ_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_dj_radio_v1';
+
+const CrystalVault = (function() {
+  let _bal = 0;
+  const _salt = 'CM_9948_SECRET_KEY_' + DEV_VK_ID;
+  function _sign(uid, val) {
+    let h = 2166136261;
+    const str = `${uid}:${val}:${_salt}`;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
+  function _refreshUI() {
+    const u1 = document.getElementById('crystal-ui'), u2 = document.getElementById('shop-bal');
+    if (u1) u1.innerText = _bal.toLocaleString('ru-RU');
+    if (u2) u2.innerText = _bal.toLocaleString('ru-RU');
+  }
+  return {
+    get: () => _bal,
+    loadLocal: () => {
+      try {
+        const raw = JSON.parse(localStorage.getItem('cm_vault_' + playerProfile.id));
+        if (raw && _sign(playerProfile.id, raw.v) === raw.s && raw.v >= 0) _bal = raw.v;
+      } catch (e) {}
+      _refreshUI();
+    },
+    setVerified: (val) => {
+      _bal = Math.max(0, Math.floor(Number(val) || 0));
+      localStorage.setItem('cm_vault_' + playerProfile.id, JSON.stringify({ v: _bal, s: _sign(playerProfile.id, _bal) }));
+      _refreshUI();
+    },
+    signForCloud: (uid, val) => _sign(uid, val)
+  };
+})();
+CrystalVault.loadLocal();
 
 let fullLeaderboard = new Array();
 try { const s = JSON.parse(localStorage.getItem('cm_cached_lb')); if (Array.isArray(s)) fullLeaderboard = s; } catch (e) {}
-
 let chatHistory = new Array();
 try { const s = JSON.parse(localStorage.getItem('cm_cached_chat')); if (Array.isArray(s)) chatHistory = s; } catch (e) {}
-
-let modData = { mods: new Array(), bans: {} };
-try { const s = JSON.parse(localStorage.getItem('cm_cached_mod')); if (s && Array.isArray(s.mods)) modData = s; } catch (e) {}
+let modData = { mods: new Array(), bans: {}, promo: { title: '', pct: 0 } };
+try { const s = JSON.parse(localStorage.getItem('cm_cached_mod')); if (s && Array.isArray(s.mods)) modData = { mods: s.mods, bans: s.bans || {}, promo: s.promo || { title: '', pct: 0 } }; } catch (e) {}
 
 let lastMsgTime = 0, chatCooldownTimer = null, chatPollTimer = null, punishTarget = null;
-
+let djMuted = localStorage.getItem('cm_dj_muted') === '1', djAudio = null, currentDjId = '', djCutoffTimer = null;
 function formatBigNumber(num) {
   if (!isFinite(num)) return '∞';
   if (num < 100000) return Math.floor(num).toLocaleString('ru-RU');
@@ -42,19 +76,13 @@ function isDeveloper(vkId, name) {
   if (name && name.toLowerCase().includes('марсель емельянов')) return true;
   return false;
 }
-
-function isModerator(vkId) {
-  if (!vkId) return false;
-  return modData.mods.some(m => Number(m.vkId) === Number(vkId));
-}
+function isModerator(vkId) { return vkId ? modData.mods.some(m => Number(m.vkId) === Number(vkId)) : false; }
 
 function getTopRank(id, vkId, name) {
   if (!Array.isArray(fullLeaderboard)) return 0;
   const top3 = fullLeaderboard.slice(0, 3);
   for (let i = 0; i < top3.length; i++) {
-    if (id && top3[i].id === id) return i + 1;
-    if (vkId && Number(top3[i].vkId) === Number(vkId)) return i + 1;
-    if (name && top3[i].name === name) return i + 1;
+    if ((id && top3[i].id === id) || (vkId && Number(top3[i].vkId) === Number(vkId)) || (name && top3[i].name === name)) return i + 1;
   }
   return 0;
 }
@@ -73,18 +101,13 @@ function containsProfanity(text) {
   return badRoots.some(root => norm.includes(root));
 }
 
-function escapeHTML(str) {
-  return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-}
+function escapeHTML(str) { return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 
 async function fetchWithTimeout(url, options = {}, timeout = 2000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    clearTimeout(id);
-    return response;
-  } catch (e) { clearTimeout(id); throw e; }
+  try { const r = await fetch(url, { ...options, signal: controller.signal }); clearTimeout(id); return r; }
+  catch (e) { clearTimeout(id); throw e; }
 }
 
 async function fetchVKUser() {
@@ -93,16 +116,15 @@ async function fetchVKUser() {
     await vkBridge.send('VKWebAppInit').catch(() => {});
     const user = await vkBridge.send('VKWebAppGetUserInfo');
     if (user && user.first_name) {
-      playerProfile.vkId = user.id;
-      playerProfile.id = 'vk_' + user.id;
-      playerProfile.name = `${user.first_name} ${user.last_name || ''}`.trim();
+      playerProfile.vkId = user.id; playerProfile.id = 'vk_' + user.id;
+      playerProfile.name = user.first_name + (user.last_name ? ' ' + user.last_name : '');
       playerProfile.photo = user.photo_100 || user.photo_200 || DEFAULT_AVA;
       if (user.sex) playerProfile.sex = Number(user.sex);
-      localStorage.setItem('cm_player_id', playerProfile.id);
-      localStorage.setItem('cm_vk_id', String(playerProfile.vkId));
-      localStorage.setItem('cm_player_name', playerProfile.name);
-      localStorage.setItem('cm_player_photo', playerProfile.photo);
-      localStorage.setItem('cm_player_sex', String(playerProfile.sex));
+      if (user.bdate) playerProfile.bdate = String(user.bdate);
+      localStorage.setItem('cm_player_id', playerProfile.id); localStorage.setItem('cm_vk_id', String(playerProfile.vkId));
+      localStorage.setItem('cm_player_name', playerProfile.name); localStorage.setItem('cm_player_photo', playerProfile.photo);
+      localStorage.setItem('cm_player_sex', String(playerProfile.sex)); localStorage.setItem('cm_player_bdate', playerProfile.bdate);
+      CrystalVault.loadLocal();
     }
   } catch (e) {}
 }
@@ -113,20 +135,261 @@ async function fetchVKUser() {
   s.onload = async () => {
     await fetchVKUser();
     await syncModData();
+    await syncCloudBank();
+    await syncDJRadio();
     if (typeof best !== 'undefined' && best > 0) await submitGlobalScore(best);
     await refreshLeaderboardData();
   };
   document.head.appendChild(s);
 })();
+// === МАГАЗИН КРИСТАЛЛОВ (100 / 350 / 900 / 5000) И СКИДКИ ===
+const SHOP_TARIFFS = [
+  { id: 'crystals_100', amt: 100, votes: 7, desc: 'Хватит на 2 трека', hit: false },
+  { id: 'crystals_350', amt: 350, votes: 20, desc: 'Хит! 7 треков', hit: true },
+  { id: 'crystals_900', amt: 900, votes: 45, desc: '18 треков + статус', hit: false },
+  { id: 'crystals_5000', amt: 5000, votes: 200, desc: '100 треков • Максимум', hit: false }
+];
+
+function isBirthdayToday() {
+  if (!playerProfile.bdate) return false;
+  const parts = playerProfile.bdate.split('.');
+  if (parts.length < 2) return false;
+  const now = new Date();
+  return Number(parts[0]) === now.getDate() && Number(parts[1]) === (now.getMonth() + 1);
+}
+
+function getActiveDiscount() {
+  const bday = isBirthdayToday();
+  const promoPct = (modData.promo && Number(modData.promo.pct) > 0) ? Number(modData.promo.pct) : 0;
+  if (bday && 30 >= promoPct) return { pct: 30, label: '🎂 С Днём рождения! Скидка -30% сегодня!' };
+  if (promoPct > 0) return { pct: promoPct, label: '🎉 Акция «' + escapeHTML(modData.promo.title || 'Праздник') + '»: -' + promoPct + '%!' };
+  return { pct: 0, label: '' };
+}
+
+async function syncCloudBank() {
+  try {
+    const res = await fetchWithTimeout(BANK_URL, {}, 2000);
+    if (res.ok) {
+      const bank = await res.json();
+      const rec = bank && bank[playerProfile.id];
+      if (rec && CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s) CrystalVault.setVerified(rec.v);
+    }
+  } catch (e) {}
+}
+
+async function addCrystalsToUser(targetUid, delta) {
+  let bank = {};
+  try { const res = await fetchWithTimeout(BANK_URL, {}, 2000); if (res.ok) bank = (await res.json()) || {}; } catch (e) {}
+  const prev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
+  const nextVal = Math.max(0, prev + Math.floor(delta));
+  bank[targetUid] = { v: nextVal, s: CrystalVault.signForCloud(targetUid, nextVal) };
+  if (targetUid === playerProfile.id) CrystalVault.setVerified(nextVal);
+  try { await fetchWithTimeout(BANK_URL, { method: 'POST', body: JSON.stringify(bank) }, 2000); } catch (e) {}
+  return nextVal;
+}
+
+function openShop() {
+  document.getElementById('shop-modal').style.display = 'flex';
+  document.getElementById('shop-bal').innerText = CrystalVault.get().toLocaleString('ru-RU');
+  const disc = getActiveDiscount(), banner = document.getElementById('promo-banner');
+  if (disc.pct > 0) { banner.style.display = 'block'; banner.innerText = disc.label; } else { banner.style.display = 'none'; }
+  document.getElementById('shop-grid').innerHTML = SHOP_TARIFFS.map(t => {
+    const finalVotes = disc.pct > 0 ? Math.max(1, Math.round(t.votes * (100 - disc.pct) / 100)) : t.votes;
+    const priceHtml = disc.pct > 0 ? '<span class="old-price">' + t.votes + ' гол.</span>' + finalVotes + ' гол.' : t.votes + ' голосов';
+    const tagHtml = t.hit ? '<div class="shop-tag">🔥 ХИТ</div>' : (disc.pct > 0 ? '<div class="shop-tag">-' + disc.pct + '%</div>' : '');
+    return '<div class="shop-item' + (t.hit ? ' hit' : '') + '">' + tagHtml + '<div class="shop-amt">💎 ' + t.amt.toLocaleString('ru-RU') + '</div><div class="shop-desc">' + t.desc + '</div><button class="shop-buy" onclick="buyCrystalPack(\'' + t.id + '\', ' + t.amt + ')">' + priceHtml + '</button></div>';
+  }).join('');
+}
+
+async function buyCrystalPack(itemId, amount) {
+  if (!isVK || !window.vkBridge) {
+    if (isDeveloper(playerProfile.vkId, playerProfile.name)) {
+      await addCrystalsToUser(playerProfile.id, amount);
+      alert('[Тест Разработчика] Начислено ' + amount + ' 💎!');
+    } else alert('Покупка голосами доступна внутри ВКонтакте.');
+    return;
+  }
+  vkBridge.send('VKWebAppShowOrderBox', { type: 'item', item: itemId })
+    .then(async d => { if (d && d.status === 'success') { await addCrystalsToUser(playerProfile.id, amount); alert('Начислено ' + amount + ' 💎!'); } })
+    .catch(() => alert('Оплата отменена.'));
+}
+
+// === СЛУЧАЙНЫЙ КАЛЕНДАРЬ НАГРАД НА 30 ДНЕЙ (ОБНОВЛЯЕТСЯ КАЖДЫЙ МЕСЯЦ) ===
+function buildMonthlyRewards(monthKey) {
+  let seed = 0;
+  for (let i = 0; i < monthKey.length; i++) seed = (seed * 31 + monthKey.charCodeAt(i)) >>> 0;
+  function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+
+  const pool = new Array();
+  const gemValues = new Array(5, 10, 15, 20, 25);
+  gemValues.forEach(g => pool.push({ type: 'gem', val: g, label: '💎 ' + g }));
+  for (let i = 0; i < 24; i++) {
+    if (i % 3 === 0) pool.push({ type: 'coins', val: 500, label: '🪙 +500' });
+    else if (i % 3 === 1) pool.push({ type: 'hammer', val: 1, label: '🔨 Молот' });
+    else pool.push({ type: 'shake', val: 1, label: '⚡ Тряска' });
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  pool.push({ type: 'gem', val: 50, label: '💎 50' });
+  return pool;
+}
+
+function getDailyState() {
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  const monthKey = todayStr.slice(0, 7);
+  let st = { month: monthKey, day: 1, lastClaim: '' };
+  try {
+    const raw = JSON.parse(localStorage.getItem('cm_daily_' + playerProfile.id));
+    if (raw && raw.month === monthKey && raw.day) st = raw;
+  } catch (e) {}
+  return { ...st, todayStr, monthKey, claimedToday: st.lastClaim === todayStr, rewards: buildMonthlyRewards(monthKey) };
+}
+
+function openDaily() {
+  const st = getDailyState(), grid = document.getElementById('daily-grid'), btn = document.getElementById('claim-daily-btn');
+  document.getElementById('daily-modal').style.display = 'flex';
+  let html = '';
+  for (let d = 1; d <= 30; d++) {
+    const rw = st.rewards[d - 1];
+    const isGem = rw.type === 'gem';
+    const isDone = d < st.day || (d === st.day && st.claimedToday);
+    const isToday = d === st.day && !st.claimedToday;
+    html += '<div class="day-cell' + (isGem ? ' gem' : '') + (isDone ? ' done' : '') + (isToday ? ' today' : '') + '"><span style="color:#a0a8c0;">День ' + d + '</span><b style="color:' + (isGem ? '#7dd3fc' : '#ffd166') + ';">' + (isDone ? '✅' : rw.label) + '</b></div>';
+  }
+  grid.innerHTML = html;
+  if (st.claimedToday) { btn.disabled = true; btn.style.opacity = '0.5'; btn.innerText = 'Сегодня награда получена ✅'; }
+  else { btn.disabled = false; btn.style.opacity = '1'; btn.innerText = 'Забрать награду за День ' + st.day + '!'; }
+}
+
+async function claimDailyReward() {
+  const st = getDailyState();
+  if (st.claimedToday) return;
+  const rw = st.rewards[st.day - 1];
+  const nextDay = st.day >= 30 ? 1 : st.day + 1;
+  localStorage.setItem('cm_daily_' + playerProfile.id, JSON.stringify({ month: st.monthKey, day: nextDay, lastClaim: st.todayStr }));
+  if (rw.type === 'gem') {
+    await addCrystalsToUser(playerProfile.id, rw.val);
+    alert('Поздравляем! Вы получили ' + rw.val + ' 💎 за День ' + st.day + '!');
+  } else if (rw.type === 'hammer') {
+    if (typeof toggleHammer === 'function') toggleHammer();
+    alert('Подарок за День ' + st.day + ': Бесплатный молоток активирован!');
+  } else if (rw.type === 'shake') {
+    if (typeof shakeBox === 'function') shakeBox();
+    alert('Подарок за День ' + st.day + ': Бесплатная встряска активирована!');
+  } else {
+    if (typeof score !== 'undefined') { score += rw.val; updUI(); }
+    alert('Подарок за День ' + st.day + ': +' + rw.val + ' бонусных монет в игру!');
+  }
+  openDaily();
+}
+const DJ_HOST = 'https://assets.' + 'mixkit.co/music/preview/';
+const DJ_TRACKS = [
+  { id: 't1', title: 'Phonk Drift Night', dur: '02:15', url: DJ_HOST + 'mixkit-tech-house-vibes-130.mp3' },
+  { id: 't2', title: 'Cyberpunk Neon Run', dur: '02:40', url: DJ_HOST + 'mixkit-driving-ambition-32.mp3' },
+  { id: 't3', title: 'Gold Rush Trap Beat', dur: '01:58', url: DJ_HOST + 'mixkit-hip-hop-02-738.mp3' },
+  { id: 't4', title: 'Chill Lo-Fi Coins', dur: '02:30', url: DJ_HOST + 'mixkit-dreaming-big-31.mp3' },
+  { id: 't5', title: 'Epic Boss Battle', dur: '02:12', url: DJ_HOST + 'mixkit-games-worldbeat-466.mp3' }
+];
+
+const MAX_TRACK_SECONDS = 420;
+
+function stopDJAudio() {
+  if (djCutoffTimer) { clearTimeout(djCutoffTimer); djCutoffTimer = null; }
+  if (djAudio) { try { djAudio.pause(); djAudio.src = ''; } catch (e) {} djAudio = null; }
+  currentDjId = '';
+  const bar = document.getElementById('dj-bar');
+  if (bar) bar.style.display = 'none';
+}
+
+function toggleDJMute() {
+  djMuted = !djMuted;
+  localStorage.setItem('cm_dj_muted', djMuted ? '1' : '0');
+  const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
+  if (btn) btn.innerText = djMuted ? '🔇' : '🔊';
+  if (eq) eq.classList.toggle('paused', djMuted);
+  if (djAudio) { if (djMuted) djAudio.pause(); else djAudio.play().catch(() => {}); }
+}
+
+async function forceStopDJTrack() {
+  stopDJAudio();
+  try { await fetchWithTimeout(DJ_URL, { method: 'POST', body: JSON.stringify({}) }, 2000); } catch (e) {}
+  alert('Трек принудительно остановлен для всех игроков!');
+}
+
+async function syncDJRadio() {
+  try {
+    const res = await fetchWithTimeout(DJ_URL, {}, 2000);
+    if (!res.ok) return;
+    const dj = await res.json();
+    if (!dj || !dj.trackUrl || !dj.startedAt) { stopDJAudio(); return; }
+    const elapsedSec = (Date.now() - dj.startedAt) / 1000;
+    if (elapsedSec >= MAX_TRACK_SECONDS || elapsedSec < 0) { stopDJAudio(); return; }
+
+    const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
+    const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
+    const stopBtn = document.getElementById('dj-stop-btn');
+    const amIStaff = isDeveloper(playerProfile.vkId, playerProfile.name) || isModerator(playerProfile.vkId);
+
+    bar.style.display = 'flex';
+    btn.innerText = djMuted ? '🔇' : '🔊';
+    eq.classList.toggle('paused', djMuted);
+    if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
+
+    const shoutTxt = dj.shout ? ' — «' + escapeHTML(dj.shout) + '»' : '';
+    info.innerHTML = '🎧 <b>' + escapeHTML(dj.djName) + '</b>: ' + escapeHTML(dj.title) + shoutTxt;
+
+    if (currentDjId !== dj.playId) {
+      if (djAudio) { try { djAudio.pause(); } catch (e) {} }
+      currentDjId = dj.playId;
+      djAudio = new Audio(dj.trackUrl);
+      djAudio.volume = 0.45;
+      djAudio.addEventListener('loadedmetadata', () => {
+        if (djAudio && isFinite(djAudio.duration) && djAudio.duration > MAX_TRACK_SECONDS) stopDJAudio();
+      });
+      djAudio.addEventListener('ended', stopDJAudio);
+      if (!djMuted) djAudio.play().catch(() => {});
+      if (djCutoffTimer) clearTimeout(djCutoffTimer);
+      djCutoffTimer = setTimeout(stopDJAudio, (MAX_TRACK_SECONDS - elapsedSec) * 1000);
+    }
+  } catch (e) {}
+}
+
+function openDJ() {
+  document.getElementById('dj-modal').style.display = 'flex';
+  document.getElementById('dj-list').innerHTML = DJ_TRACKS.map(tr => 
+    '<div class="dj-track"><div><div style="font-size:12.5px;font-weight:bold;color:#fff;">🎵 ' + tr.title + '</div><div style="font-size:10px;color:#a0a8c0;">Длительность: ' + tr.dur + ' (лимит 7 мин)</div></div><button onclick="orderDJTrack(\'' + tr.id + '\')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11.5px;border-radius:8px;">50 💎</button></div>'
+  ).join('');
+}
+
+async function orderDJTrack(trackId) {
+  const tr = DJ_TRACKS.find(x => x.id === trackId);
+  if (!tr) return;
+  const amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
+  if (!amIDev && CrystalVault.get() < 50) {
+    document.getElementById('dj-modal').style.display = 'none';
+    openShop();
+    alert('Недостаточно кристаллов! Для заказа трека нужно 50 💎.');
+    return;
+  }
+  const rawShout = document.getElementById('dj-shout').value.trim();
+  if (rawShout && containsProfanity(rawShout)) { alert('Текст послания заблокирован цензурой!'); return; }
+
+  if (!amIDev) await addCrystalsToUser(playerProfile.id, -50);
+  const payload = { playId: 'dj_' + Date.now(), djName: playerProfile.name, title: tr.title, trackUrl: tr.url, shout: rawShout, startedAt: Date.now() };
+  document.getElementById('dj-modal').style.display = 'none';
+  document.getElementById('dj-shout').value = '';
+  try { await fetchWithTimeout(DJ_URL, { method: 'POST', body: JSON.stringify(payload) }, 2000); } catch (e) {}
+  await syncDJRadio();
+}
 function mergeLocalPlayer(list) {
   const myScore = typeof best !== 'undefined' ? best : 0;
   if (myScore > 0) {
     const me = list.find(x => x.id === playerProfile.id);
-    if (!me) {
-      list.push({ id: playerProfile.id, vkId: playerProfile.vkId, name: playerProfile.name, photo: playerProfile.photo, score: myScore });
-    } else if (myScore >= me.score) {
-      me.score = myScore; me.name = playerProfile.name; me.photo = playerProfile.photo; me.vkId = playerProfile.vkId;
-    }
+    if (!me) list.push({ id: playerProfile.id, vkId: playerProfile.vkId, name: playerProfile.name, photo: playerProfile.photo, score: myScore });
+    else if (myScore >= me.score) { me.score = myScore; me.name = playerProfile.name; me.photo = playerProfile.photo; me.vkId = playerProfile.vkId; }
   }
   list.sort((a, b) => b.score - a.score);
   return list.slice(0, 5000);
@@ -137,429 +400,187 @@ async function submitGlobalScore(newScore) {
   fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
   localStorage.setItem('cm_cached_lb', JSON.stringify(fullLeaderboard));
   try {
-    let list = new Array();
-    const res = await fetchWithTimeout(LB_URL, {}, 2000);
-    if (res.ok) list = await res.json();
-    if (!Array.isArray(list)) list = new Array();
-    list = mergeLocalPlayer(list);
-    fullLeaderboard = list;
-    localStorage.setItem('cm_cached_lb', JSON.stringify(list));
+    let list = new Array(); const res = await fetchWithTimeout(LB_URL, {}, 2000);
+    if (res.ok) list = await res.json(); if (!Array.isArray(list)) list = new Array();
+    list = mergeLocalPlayer(list); fullLeaderboard = list; localStorage.setItem('cm_cached_lb', JSON.stringify(list));
     await fetchWithTimeout(LB_URL, { method: 'POST', body: JSON.stringify(list) }, 2000);
   } catch (e) {}
 }
 
 function updateMyPositionBanner(list) {
-  const myBox = document.getElementById('my-pos-box');
-  if (!myBox) return;
+  const myBox = document.getElementById('my-pos-box'); if (!myBox) return;
   const myScore = typeof best !== 'undefined' ? best : 0;
-  if (myScore <= 0) {
-    myBox.style.display = 'flex';
-    myBox.innerHTML = `<span style="color:#a0a8c0;width:100%;text-align:center;">Сыграйте партию, чтобы попасть в рейтинг!</span>`;
-    return;
-  }
+  if (myScore <= 0) { myBox.style.display = 'flex'; myBox.innerHTML = '<span style="color:#a0a8c0;width:100%;text-align:center;">Сыграйте партию, чтобы попасть в рейтинг!</span>'; return; }
   const idx = list.findIndex(item => item.id === playerProfile.id);
   const rankNum = idx !== -1 ? idx + 1 : list.filter(x => x.score > myScore).length + 1;
   if (rankNum <= 100) { myBox.style.display = 'none'; return; }
   myBox.style.display = 'flex';
-  myBox.innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-      <img src="${playerProfile.photo || DEFAULT_AVA}" onerror="this.src='${DEFAULT_AVA}'" style="width:26px;height:26px;border-radius:50%;border:1.5px solid #38bdf8;flex-shrink:0;">
-      <div style="text-align:left;min-width:0;">
-        <div style="font-size:10px;color:#7dd3fc;">Ваша позиция в мире:</div>
-        <div style="font-weight:900;color:#fff;font-size:13px;">#${rankNum.toLocaleString('ru-RU')} место</div>
-      </div>
-    </div>
-    <div style="color:#ffd166;font-weight:900;font-size:14px;flex-shrink:0;">${formatBigNumber(myScore)}</div>
-  `;
+  myBox.innerHTML = '<div style="display:flex;align-items:center;gap:8px;"><img src="' + (playerProfile.photo || DEFAULT_AVA) + '" style="width:26px;height:26px;border-radius:50%;border:1.5px solid #38bdf8;"><div style="text-align:left;"><div style="font-size:10px;color:#7dd3fc;">Ваша позиция:</div><div style="font-weight:900;color:#fff;font-size:13px;">#' + rankNum.toLocaleString('ru-RU') + ' место</div></div></div><div style="color:#ffd166;font-weight:900;font-size:14px;">' + formatBigNumber(myScore) + '</div>';
 }
 
 function renderLeaderboardList(list) {
-  const box = document.getElementById('lb-list');
-  if (!box) return;
+  const box = document.getElementById('lb-list'); if (!box) return;
   updateMyPositionBanner(list);
-  if (!list || list.length === 0) {
-    box.innerHTML = '<div style="color:#a0a8c0;padding:12px;">Пока нет рекордов. Стань первым!</div>';
-    return;
-  }
-  const top100 = list.slice(0, 100);
-  const medals = new Array('🥇', '🥈', '🥉');
+  if (!list || list.length === 0) { box.innerHTML = '<div style="color:#a0a8c0;padding:12px;">Пока нет рекордов!</div>'; return; }
+  const top100 = list.slice(0, 100), medals = new Array('🥇', '🥈', '🥉');
   let html = '<div class="lb-divider">👑 Элита Топ-3</div>';
   top100.forEach((item, idx) => {
     if (idx === 3) html += '<div class="lb-divider" style="margin-top:8px;">📋 Общий рейтинг (4 – 100)</div>';
-    const isDev = isDeveloper(item.vkId, item.name);
-    const isMod = !isDev && isModerator(item.vkId);
+    const isDev = isDeveloper(item.vkId, item.name), isMod = !isDev && isModerator(item.vkId);
     const targetId = item.vkId || (isDev && DEV_VK_ID ? DEV_VK_ID : 0);
-    const vkLink = targetId ? ('https://vk.com' + '/id' + targetId) : '#';
-    const clickAttr = targetId ? `href="${vkLink}" target="_blank" rel="noopener noreferrer"` : 'href="javascript:void(0)"';
+    const vkHref = 'https://vk.com' + '/id' + targetId;
+    const clickAttr = targetId ? 'href="' + vkHref + '" target="_blank" rel="noopener noreferrer"' : 'href="javascript:void(0)"';
     const subText = (idx < 3 || isDev || isMod) ? '' : (targetId ? '<span class="lb-sub">Профиль ВК ›</span>' : '<span class="lb-sub">Гость</span>');
     let rowClass = 'lb-row' + (idx === 0 ? ' elite-1' : idx === 1 ? ' elite-2' : idx === 2 ? ' elite-3' : '') + (isDev ? ' dev-row' : '');
-    const rankDisplay = idx < 3 ? `<span style="font-size:17px;">${medals[idx]}</span>` : `#${idx + 1}`;
+    const rankDisplay = idx < 3 ? '<span style="font-size:17px;">' + medals[idx] + '</span>' : '#' + (idx + 1);
     const eliteBadge = idx < 3 ? '<span class="elite-badge">Элита</span>' : '';
     const devBadge = isDev ? '<span class="dev-badge">Разработчик</span>' : (isMod ? '<span class="mod-badge">Модератор</span>' : '');
-    html += `
-      <a class="${rowClass}" ${clickAttr} title="${item.name} — ${item.score}">
-        <div class="lb-rank-num">${rankDisplay}</div>
-        <div class="lb-user">
-          <img class="lb-ava" src="${item.photo || DEFAULT_AVA}" onerror="this.src='${DEFAULT_AVA}'">
-          <div class="lb-info">
-            <div class="lb-name">${escapeHTML(item.name)}</div>
-            <div class="lb-badges-row">${eliteBadge}${devBadge}${subText}</div>
-          </div>
-        </div>
-        <div class="lb-score">${formatBigNumber(item.score)}</div>
-      </a>`;
+    html += '<a class="' + rowClass + '" ' + clickAttr + '><div class="lb-rank-num">' + rankDisplay + '</div><div class="lb-user"><img class="lb-ava" src="' + (item.photo || DEFAULT_AVA) + '" onerror="this.src=\'' + DEFAULT_AVA + '\'"><div class="lb-info"><div class="lb-name">' + escapeHTML(item.name) + '</div><div class="lb-badges-row">' + eliteBadge + devBadge + subText + '</div></div></div><div class="lb-score">' + formatBigNumber(item.score) + '</div></a>';
   });
   box.innerHTML = html;
 }
 
 async function refreshLeaderboardData() {
-  const updEl = document.getElementById('lb-updated');
-  fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
+  const updEl = document.getElementById('lb-updated'); fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
   try {
-    let list = new Array();
-    const res = await fetchWithTimeout(LB_URL, {}, 2000);
+    let list = new Array(); const res = await fetchWithTimeout(LB_URL, {}, 2000);
     if (res.ok) list = await res.json();
-    if (Array.isArray(list)) {
-      fullLeaderboard = mergeLocalPlayer(list);
-      localStorage.setItem('cm_cached_lb', JSON.stringify(fullLeaderboard));
-    }
+    if (Array.isArray(list)) { fullLeaderboard = mergeLocalPlayer(list); localStorage.setItem('cm_cached_lb', JSON.stringify(fullLeaderboard)); }
   } catch (e) {}
   const now = new Date();
-  if (updEl) updEl.innerText = `Обновлено в ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} (автообновление каждые 5 мин)`;
+  if (updEl) updEl.innerText = 'Обновлено в ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   if (document.getElementById('lb-modal').style.display === 'flex') renderLeaderboardList(fullLeaderboard);
 }
 
 async function openLeaderboard() {
   closeChat();
+  document.getElementById('shop-modal').style.display = 'none';
   document.getElementById('lb-modal').style.display = 'flex';
   fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
   renderLeaderboardList(fullLeaderboard);
-  if (!playerProfile.vkId && window.vkBridge) await fetchVKUser();
   await refreshLeaderboardData();
 }
 
 setInterval(() => {
+  syncDJRadio();
   refreshLeaderboardData();
   if (document.getElementById('chat-modal').style.display === 'flex') refreshChat();
-}, 300000);
-const EMOJI_LIST = new Array(
-  '😀','😂','🤣','😎','😍','🥳','🤯','😱',
-  '😭','😡','🤔','🫡','🤝','👍','👎','👏',
-  '🔥','👑','💰','💎','🏆','🚀','⚡','💣',
-  '❤️','💔','💯','🎉','🍀','🐉','🥇','💩'
-);
-document.getElementById('emoji-picker').innerHTML = EMOJI_LIST.map(em => `<button class="emoji-btn" onclick="addEmoji('${em}')">${em}</button>`).join('');
+}, 15000);
 
-function toggleEmojiPicker() {
-  const grid = document.getElementById('emoji-picker');
-  grid.style.display = grid.style.display === 'grid' ? 'none' : 'grid';
-}
-
-function addEmoji(em) {
-  const inp = document.getElementById('chat-input');
-  if (inp && inp.value.length < 118) { inp.value += em; inp.focus(); }
-}
+const EMOJI_LIST = new Array('😀','😂','🤣','😎','😍','🥳','🤯','😱','😭','😡','🤔','🫡','🤝','👍','👎','👏','🔥','👑','💰','💎','🏆','🚀','⚡','💣','❤️','💔','💯','🎉','🍀','🐉','🥇','💩');
+document.getElementById('emoji-picker').innerHTML = EMOJI_LIST.map(em => '<button class="emoji-btn" onclick="addEmoji(\'' + em + '\')">' + em + '</button>').join('');
+function toggleEmojiPicker() { const g = document.getElementById('emoji-picker'); g.style.display = g.style.display === 'grid' ? 'none' : 'grid'; }
+function addEmoji(em) { const i = document.getElementById('chat-input'); if (i && i.value.length < 118) { i.value += em; i.focus(); } }
 
 async function syncModData() {
   try {
     const res = await fetchWithTimeout(MOD_URL, {}, 2000);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && Array.isArray(data.mods)) {
-        modData = { mods: data.mods, bans: data.bans || {} };
-        localStorage.setItem('cm_cached_mod', JSON.stringify(modData));
-      }
-    }
+    if (res.ok) { const data = await res.json(); if (data && Array.isArray(data.mods)) { modData = { mods: data.mods, bans: data.bans || {}, promo: data.promo || { title: '', pct: 0 } }; localStorage.setItem('cm_cached_mod', JSON.stringify(modData)); } }
   } catch (e) {}
   checkMyMuteState();
 }
-
-async function saveModData() {
-  localStorage.setItem('cm_cached_mod', JSON.stringify(modData));
-  try {
-    await fetchWithTimeout(MOD_URL, { method: 'POST', body: JSON.stringify(modData) }, 2000);
-  } catch (e) {}
-}
+async function saveModData() { localStorage.setItem('cm_cached_mod', JSON.stringify(modData)); try { await fetchWithTimeout(MOD_URL, { method: 'POST', body: JSON.stringify(modData) }, 2000); } catch (e) {} }
 
 function checkMyMuteState() {
-  const adminBtn = document.getElementById('admin-panel-btn');
-  const amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
+  const adminBtn = document.getElementById('admin-panel-btn'), amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
   if (adminBtn) adminBtn.style.display = amIDev ? 'inline-block' : 'none';
-
-  const banner = document.getElementById('mute-banner');
-  const controls = document.getElementById('chat-controls');
+  const banner = document.getElementById('mute-banner'), controls = document.getElementById('chat-controls');
   if (!banner || !controls) return;
-
   if (amIDev) { banner.style.display = 'none'; controls.style.display = 'flex'; return; }
-
   const banInfo = modData.bans[playerProfile.id] || (playerProfile.vkId ? modData.bans['vk_' + playerProfile.vkId] : null);
   if (banInfo && banInfo.until > Date.now()) {
     const leftMin = Math.ceil((banInfo.until - Date.now()) / 60000);
-    const timeLabel = leftMin > 1440 ? `${Math.ceil(leftMin / 1440)} дн.` : (leftMin > 60 ? `${Math.ceil(leftMin / 60)} ч.` : `${leftMin} мин.`);
-    banner.style.display = 'block';
-    banner.innerText = `🚫 Вам ограничен доступ к чату. Осталось: ${timeLabel}`;
-    controls.style.display = 'none';
-  } else {
-    banner.style.display = 'none';
-    controls.style.display = 'flex';
-  }
+    banner.style.display = 'block'; banner.innerText = '🚫 Чат недоступен. Осталось: ' + (leftMin > 60 ? Math.ceil(leftMin / 60) + ' ч.' : leftMin + ' мин.'); controls.style.display = 'none';
+  } else { banner.style.display = 'none'; controls.style.display = 'flex'; }
 }
 
 function renderChatMessages(msgs) {
-  const box = document.getElementById('chat-messages');
-  if (!box) return;
-  checkMyMuteState();
-
-  const amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
-  const amIMod = amIDev || isModerator(playerProfile.vkId);
-
-  if (!msgs || msgs.length === 0) {
-    box.innerHTML = '<div style="color:#a0a8c0;text-align:center;margin:auto;font-size:12px;">Чат пока пуст. Напишите первое сообщение! 👋</div>';
-    return;
-  }
-
+  const box = document.getElementById('chat-messages'); if (!box) return; checkMyMuteState();
+  const amIDev = isDeveloper(playerProfile.vkId, playerProfile.name), amIMod = amIDev || isModerator(playerProfile.vkId);
+  if (!msgs || msgs.length === 0) { box.innerHTML = '<div style="color:#a0a8c0;text-align:center;margin:auto;font-size:12px;">Чат пока пуст! 👋</div>'; return; }
   box.innerHTML = msgs.map((m, idx) => {
-    const isDev = isDeveloper(m.vkId, m.name);
-    const isMod = !isDev && isModerator(m.vkId);
-    const topPos = getTopRank(m.id, m.vkId, m.name);
-    const isFemale = Number(m.sex) === 1;
-    const genderClass = isFemale ? 'female' : 'male';
-    const topMsgClass = topPos === 1 ? ' top-1' : topPos === 2 ? ' top-2' : topPos === 3 ? ' top-3' : '';
-    const topNameClass = topPos ? ` top-${topPos}-name` : '';
-    const topAvaClass = topPos ? ` top-${topPos}-ava` : '';
-
-    const targetId = m.vkId || (isDev && DEV_VK_ID ? DEV_VK_ID : 0);
-    const vkLink = targetId ? ('https://vk.com' + '/id' + targetId) : 'javascript:void(0)';
-    const targetAttr = targetId ? 'target="_blank" rel="noopener noreferrer"' : '';
-
-    const topBadge = topPos ? `<span class="elite-badge">👑 ТОП-${topPos}</span>` : '';
-    const roleBadge = isDev ? '<span class="dev-badge">Разработчик</span>' : (isMod ? '<span class="mod-badge">Модератор</span>' : '');
-
+    const isDev = isDeveloper(m.vkId, m.name), isMod = !isDev && isModerator(m.vkId), topPos = getTopRank(m.id, m.vkId, m.name);
+    const genderClass = Number(m.sex) === 1 ? 'female' : 'male', topMsgClass = topPos ? ' top-' + topPos : '', topNameClass = topPos ? ' top-' + topPos + '-name' : '', topAvaClass = topPos ? ' top-' + topPos + '-ava' : '';
+    const targetId = m.vkId || (isDev && DEV_VK_ID ? DEV_VK_ID : 0), vkHref = 'https://vk.com' + '/id' + targetId;
+    const clickAttr = targetId ? 'href="' + vkHref + '" target="_blank"' : 'href="javascript:void(0)"';
+    const topBadge = topPos ? '<span class="elite-badge">👑 ТОП-' + topPos + '</span>' : '', roleBadge = isDev ? '<span class="dev-badge">Разработчик</span>' : (isMod ? '<span class="mod-badge">Модератор</span>' : '');
     let modControls = '';
     if (amIMod) {
       const canPunish = amIDev ? !isDev : (!isDev && !isMod);
-      const safeName = escapeHTML(m.name).replace(/'/g, '');
-      const safeId = escapeHTML(m.id || ('vk_' + m.vkId));
-      modControls += `<button class="mod-mini-btn del" onclick="deleteChatMsg(${idx})" title="Удалить">🗑️</button>`;
-      if (canPunish) {
-        modControls += `<button class="mod-mini-btn" onclick="openPunishModal('${safeId}', ${Number(m.vkId || 0)}, '${safeName}')" title="Наказать">🔨</button>`;
-      }
+      modControls += '<button class="mod-mini-btn del" onclick="deleteChatMsg(' + idx + ')">🗑️</button>';
+      if (canPunish) modControls += '<button class="mod-mini-btn" onclick="openPunishModal(\'' + escapeHTML(m.id || ('vk_' + m.vkId)) + '\', ' + Number(m.vkId || 0) + ', \'' + escapeHTML(m.name).replace(/'/g, '') + '\')">🔨</button>';
     }
-
-    return `
-      <div class="chat-msg${topMsgClass}${isMod ? ' mod-msg' : ''}${isDev ? ' dev-msg' : ''}">
-        <img class="chat-ava ${genderClass}${topAvaClass}" src="${m.photo || DEFAULT_AVA}" onerror="this.src='${DEFAULT_AVA}'">
-        <div class="chat-body">
-          <div class="chat-head">
-            <a class="chat-author ${genderClass}${topNameClass}" href="${vkLink}" ${targetAttr}>${escapeHTML(m.name)}</a>
-            ${topBadge}${roleBadge}
-            <span class="chat-time">${m.time || ''}</span>
-            ${modControls}
-          </div>
-          <div class="chat-text">${escapeHTML(m.text)}</div>
-        </div>
-      </div>`;
+    return '<div class="chat-msg' + topMsgClass + (isMod ? ' mod-msg' : '') + (isDev ? ' dev-msg' : '') + '"><img class="chat-ava ' + genderClass + topAvaClass + '" src="' + (m.photo || DEFAULT_AVA) + '"><div class="chat-body"><div class="chat-head"><a class="chat-author ' + genderClass + topNameClass + '" ' + clickAttr + '>' + escapeHTML(m.name) + '</a>' + topBadge + roleBadge + '<span class="chat-time">' + (m.time || '') + '</span>' + modControls + '</div><div class="chat-text">' + escapeHTML(m.text) + '</div></div></div>';
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
-async function deleteChatMsg(idx) {
-  chatHistory.splice(idx, 1);
-  localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory));
-  renderChatMessages(chatHistory);
-  try {
-    await fetchWithTimeout(CHAT_URL, { method: 'POST', body: JSON.stringify(chatHistory) }, 2000);
-  } catch (e) {}
-}
 
-function openPunishModal(targetId, targetVkId, targetName) {
-  punishTarget = { id: targetId, vkId: targetVkId, name: targetName };
-  document.getElementById('punish-target-name').innerText = targetName;
-  const amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
-  document.getElementById('make-mod-btn').style.display = (amIDev && targetVkId) ? 'block' : 'none';
-  document.getElementById('punish-modal').style.display = 'flex';
-}
+async function deleteChatMsg(idx) { chatHistory.splice(idx, 1); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); renderChatMessages(chatHistory); try { await fetchWithTimeout(CHAT_URL, { method: 'POST', body: JSON.stringify(chatHistory) }, 2000); } catch (e) {} }
+function openPunishModal(id, vkId, name) { punishTarget = { id, vkId, name }; document.getElementById('punish-target-name').innerText = name; document.getElementById('make-mod-btn').style.display = (isDeveloper(playerProfile.vkId, playerProfile.name) && vkId) ? 'block' : 'none'; document.getElementById('punish-modal').style.display = 'flex'; }
+async function applyMute(min) { if (!punishTarget) return; const until = Date.now() + min * 60000; modData.bans[punishTarget.id] = { name: punishTarget.name, vkId: punishTarget.vkId, until }; if (punishTarget.vkId) modData.bans['vk_' + punishTarget.vkId] = { name: punishTarget.name, vkId: punishTarget.vkId, until }; document.getElementById('punish-modal').style.display = 'none'; await saveModData(); alert('Заблокирован!'); }
+async function promoteToMod() { if (!punishTarget || !punishTarget.vkId) return; if (!modData.mods.some(m => Number(m.vkId) === Number(punishTarget.vkId))) modData.mods.push({ vkId: Number(punishTarget.vkId), name: punishTarget.name }); document.getElementById('punish-modal').style.display = 'none'; await saveModData(); renderChatMessages(chatHistory); }
 
-async function applyMute(minutes) {
-  if (!punishTarget) return;
-  const until = Date.now() + minutes * 60000;
-  modData.bans[punishTarget.id] = { name: punishTarget.name, vkId: punishTarget.vkId, until: until };
-  if (punishTarget.vkId) modData.bans['vk_' + punishTarget.vkId] = { name: punishTarget.name, vkId: punishTarget.vkId, until: until };
-  document.getElementById('punish-modal').style.display = 'none';
-  await saveModData();
-  alert(`Игрок ${punishTarget.name} заблокирован в чате!`);
-}
-
-async function promoteToMod() {
-  if (!punishTarget || !punishTarget.vkId) return;
-  if (!modData.mods.some(m => Number(m.vkId) === Number(punishTarget.vkId))) {
-    modData.mods.push({ vkId: Number(punishTarget.vkId), name: punishTarget.name });
-  }
-  document.getElementById('punish-modal').style.display = 'none';
-  await saveModData();
-  renderChatMessages(chatHistory);
-  alert(`${punishTarget.name} назначен модератором!`);
-}
-
-function openAdminPanel() {
-  renderAdminLists();
-  document.getElementById('mod-modal').style.display = 'flex';
-}
-
+function openAdminPanel() { document.getElementById('promo-title-inp').value = (modData.promo && modData.promo.title) || ''; document.getElementById('promo-pct-inp').value = String((modData.promo && modData.promo.pct) || 0); renderAdminLists(); document.getElementById('mod-modal').style.display = 'flex'; }
+async function saveGlobalPromo() { modData.promo = { title: document.getElementById('promo-title-inp').value.trim(), pct: Number(document.getElementById('promo-pct-inp').value) }; await saveModData(); alert('Акция обновлена!'); }
+async function adminGiveCrystals() { const vkId = Number(document.getElementById('gift-vk-id').value.trim()), amt = Number(document.getElementById('gift-amt').value.trim()); if (!vkId || !amt) return; await addCrystalsToUser('vk_' + vkId, amt); document.getElementById('gift-vk-id').value = ''; document.getElementById('gift-amt').value = ''; alert('Начислено ' + amt + ' 💎!'); }
 function renderAdminLists() {
-  const mBox = document.getElementById('mod-list-box');
-  const bBox = document.getElementById('ban-list-box');
-  if (modData.mods.length === 0) {
-    mBox.innerHTML = '<div style="color:#6c7596;font-size:11px;">Модераторов пока нет</div>';
-  } else {
-    mBox.innerHTML = modData.mods.map((m, i) => `
-      <div class="mod-item">
-        <span>🛡️ ${escapeHTML(m.name)} (id${m.vkId})</span>
-        <button onclick="removeMod(${i})" style="flex:none;padding:2px 7px;background:#e63946;color:#fff;font-size:10px;border-radius:5px;">Снять</button>
-      </div>`).join('');
-  }
+  const mBox = document.getElementById('mod-list-box'), bBox = document.getElementById('ban-list-box');
+  mBox.innerHTML = modData.mods.length === 0 ? '<div style="color:#6c7596;font-size:10px;">Нет модераторов</div>' : modData.mods.map((m, i) => '<div class="mod-item"><span>🛡️ ' + escapeHTML(m.name) + ' (id' + m.vkId + ')</span><button onclick="removeMod(' + i + ')" style="flex:none;padding:2px 6px;background:#e63946;color:#fff;font-size:10px;border-radius:5px;">Снять</button></div>').join('');
   const activeBans = Object.entries(modData.bans).filter(([k, v]) => v && v.until > Date.now());
-  if (activeBans.length === 0) {
-    bBox.innerHTML = '<div style="color:#6c7596;font-size:11px;">Заблокированных нет</div>';
-  } else {
-    bBox.innerHTML = activeBans.map(([key, b]) => `
-      <div class="mod-item">
-        <span>🚫 ${escapeHTML(b.name)}</span>
-        <button onclick="unbanUser('${key}')" style="flex:none;padding:2px 7px;background:#34d399;color:#1a1c2c;font-size:10px;border-radius:5px;">Разбан</button>
-      </div>`).join('');
-  }
+  bBox.innerHTML = activeBans.length === 0 ? '<div style="color:#6c7596;font-size:10px;">Банов нет</div>' : activeBans.map(([key, b]) => '<div class="mod-item"><span>🚫 ' + escapeHTML(b.name) + '</span><button onclick="unbanUser(\'' + key + '\')" style="flex:none;padding:2px 6px;background:#34d399;color:#1a1c2c;font-size:10px;border-radius:5px;">Разбан</button></div>').join('');
 }
+async function addModById() { const inp = document.getElementById('new-mod-id'), idVal = Number(inp.value.trim()); if (!idVal) return; if (!modData.mods.some(m => Number(m.vkId) === idVal)) modData.mods.push({ vkId: idVal, name: 'Модератор #' + idVal }); inp.value = ''; await saveModData(); renderAdminLists(); }
+async function removeMod(idx) { modData.mods.splice(idx, 1); await saveModData(); renderAdminLists(); renderChatMessages(chatHistory); }
+async function unbanUser(key) { delete modData.bans[key]; await saveModData(); renderAdminLists(); }
 
-async function addModById() {
-  const inp = document.getElementById('new-mod-id');
-  const idVal = Number(inp.value.trim());
-  if (!idVal) return;
-  if (!modData.mods.some(m => Number(m.vkId) === idVal)) {
-    modData.mods.push({ vkId: idVal, name: 'Модератор #' + idVal });
-  }
-  inp.value = '';
-  await saveModData();
-  renderAdminLists();
-}
-
-async function removeMod(idx) {
-  modData.mods.splice(idx, 1);
-  await saveModData();
-  renderAdminLists();
-  renderChatMessages(chatHistory);
-}
-
-async function unbanUser(key) {
-  delete modData.bans[key];
-  await saveModData();
-  renderAdminLists();
-}
-
-async function refreshChat() {
-  await syncModData();
-  try {
-    const res = await fetchWithTimeout(CHAT_URL, {}, 2000);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        chatHistory = data.slice(-50);
-        localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory));
-      }
-    }
-  } catch (e) {}
-  renderChatMessages(chatHistory);
-}
-
-async function openChat() {
-  document.getElementById('lb-modal').style.display = 'none';
-  document.getElementById('chat-modal').style.display = 'flex';
-  fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
-  renderChatMessages(chatHistory);
-  if (!playerProfile.vkId && window.vkBridge) await fetchVKUser();
-  await refreshChat();
-  if (!chatPollTimer) chatPollTimer = setInterval(refreshChat, 8000);
-}
-
-function closeChat() {
-  document.getElementById('chat-modal').style.display = 'none';
-  document.getElementById('emoji-picker').style.display = 'none';
-  if (chatPollTimer) { clearInterval(chatPollTimer); chatPollTimer = null; }
-}
+async function refreshChat() { await syncModData(); try { const res = await fetchWithTimeout(CHAT_URL, {}, 2000); if (res.ok) { const d = await res.json(); if (Array.isArray(d)) { chatHistory = d.slice(-50); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); } } } catch (e) {} renderChatMessages(chatHistory); }
+async function openChat() { document.getElementById('lb-modal').style.display = 'none'; document.getElementById('shop-modal').style.display = 'none'; document.getElementById('chat-modal').style.display = 'flex'; fullLeaderboard = mergeLocalPlayer(fullLeaderboard); renderChatMessages(chatHistory); await refreshChat(); if (!chatPollTimer) chatPollTimer = setInterval(refreshChat, 8000); }
+function closeChat() { document.getElementById('chat-modal').style.display = 'none'; document.getElementById('emoji-picker').style.display = 'none'; if (chatPollTimer) { clearInterval(chatPollTimer); chatPollTimer = null; } }
 
 async function sendChatMessage() {
-  const inp = document.getElementById('chat-input');
-  const btn = document.getElementById('chat-send');
-  const text = inp.value.trim();
+  const inp = document.getElementById('chat-input'), btn = document.getElementById('chat-send'), text = inp.value.trim();
   if (!text) return;
-
   const amIStaff = isDeveloper(playerProfile.vkId, playerProfile.name) || isModerator(playerProfile.vkId);
-  const waitMs = 10000 - (Date.now() - lastMsgTime);
-  if (!amIStaff && waitMs > 0) {
-    alert(`Подождите ещё ${Math.ceil(waitMs / 1000)} сек. перед следующим сообщением!`);
-    return;
-  }
-  if (!amIStaff && containsProfanity(text)) {
-    alert('Сообщение заблокировано фильтром цензуры! Запрещены мат, оскорбления и ссылки.');
-    inp.value = '';
-    return;
-  }
-
-  lastMsgTime = Date.now();
-  inp.value = '';
-  document.getElementById('emoji-picker').style.display = 'none';
-
+  if (!amIStaff && (10000 - (Date.now() - lastMsgTime)) > 0) { alert('Подождите 10 сек.!'); return; }
+  if (!amIStaff && containsProfanity(text)) { alert('Заблокировано цензурой!'); inp.value = ''; return; }
+  lastMsgTime = Date.now(); inp.value = ''; document.getElementById('emoji-picker').style.display = 'none';
   if (!amIStaff && btn) {
-    let secLeft = 10;
-    btn.disabled = true; btn.style.opacity = '0.5'; btn.innerText = secLeft;
+    let sec = 10; btn.disabled = true; btn.style.opacity = '0.5'; btn.innerText = sec;
     if (chatCooldownTimer) clearInterval(chatCooldownTimer);
     chatCooldownTimer = setInterval(() => {
-      secLeft--;
-      if (secLeft <= 0) {
-        clearInterval(chatCooldownTimer);
-        btn.disabled = false; btn.style.opacity = '1'; btn.innerText = '➤';
-      } else { btn.innerText = secLeft; }
+      sec--;
+      if (sec <= 0) { clearInterval(chatCooldownTimer); btn.disabled = false; btn.style.opacity = '1'; btn.innerText = '>'; }
+      else btn.innerText = sec;
     }, 1000);
   }
-
   const now = new Date();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const msgObj = {
-    id: playerProfile.id, vkId: playerProfile.vkId, name: playerProfile.name,
-    photo: playerProfile.photo, sex: playerProfile.sex, text: text, time: timeStr
-  };
-
+  const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const msgObj = { id: playerProfile.id, vkId: playerProfile.vkId, name: playerProfile.name, photo: playerProfile.photo, sex: playerProfile.sex, text: text, time: timeStr };
   chatHistory.push(msgObj);
   chatHistory = chatHistory.slice(-50);
   localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory));
   renderChatMessages(chatHistory);
-
   try {
-    let remote = new Array();
-    const res = await fetchWithTimeout(CHAT_URL, {}, 2000);
-    if (res.ok) remote = await res.json();
-    if (!Array.isArray(remote)) remote = new Array();
-    remote.push(msgObj);
-    remote = remote.slice(-50);
-    await fetchWithTimeout(CHAT_URL, { method: 'POST', body: JSON.stringify(remote) }, 2000);
+    let rem = new Array();
+    const r = await fetchWithTimeout(CHAT_URL, {}, 2000);
+    if (r.ok) rem = await r.json();
+    if (!Array.isArray(rem)) rem = new Array();
+    rem.push(msgObj);
+    await fetchWithTimeout(CHAT_URL, { method: 'POST', body: JSON.stringify(rem.slice(-50)) }, 2000);
   } catch (e) {}
 }
 
-function runWithAd(rewardCallback) {
-  if (!isVK || !window.vkBridge) { rewardCallback(); return; }
-  vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'reward' })
-    .then(data => { if (data.result) rewardCallback(); })
-    .catch(() => { alert('Реклама сейчас недоступна, попробуйте через минуту.'); });
+function runWithAd(cb) {
+  if (!isVK || !window.vkBridge) { cb(); return; }
+  vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'reward' }).then(d => { if (d.result) cb(); }).catch(() => alert('Реклама недоступна.'));
 }
 
 function shareScore() {
-  const rankText = (typeof RANKS !== 'undefined' && RANKS[curRankIdx]) ? ` (${RANKS[curRankIdx].title})` : '';
-  const topScore = formatBigNumber(Math.max(score, best));
-  const appLink = 'https://vk.com' + '/app54955710';
-  const text = `Мой рекорд в игре «Эволюция Монет» — ${topScore} очков${rankText}! Сможешь обогнать меня?`;
-  if (isVK && window.vkBridge) {
-    vkBridge.send('VKWebAppShowWallPostBox', { message: text, attachments: appLink }).catch(() => openFallbackShare(text, appLink));
-  } else { openFallbackShare(text, appLink); }
-}
-
-function openFallbackShare(text, appLink) {
-  window.open('https://vk.com' + '/share.php?url=' + encodeURIComponent(appLink) + '&title=' + encodeURIComponent(text), '_blank');
+  const r = (typeof RANKS !== 'undefined' && RANKS[curRankIdx]) ? ' (' + RANKS[curRankIdx].title + ')' : '';
+  const s = formatBigNumber(Math.max(score, best));
+  const url = 'https://vk.com' + '/app54955710';
+  const txt = 'Мой рекорд в игре «Эволюция Монет» — ' + s + ' очков' + r + '! Сможешь обогнать меня?';
+  const shareHref = 'https://vk.com' + '/share.php?url=' + encodeURIComponent(url) + '&title=' + encodeURIComponent(txt);
+  if (isVK && window.vkBridge) vkBridge.send('VKWebAppShowWallPostBox', { message: txt, attachments: url }).catch(() => window.open(shareHref, '_blank'));
+  else window.open(shareHref, '_blank');
 }

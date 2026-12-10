@@ -30,14 +30,15 @@ document.getElementById('evo-bar').innerHTML = ITEMS.map((it, i) =>
 ).join('');
 
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), wrap = document.getElementById('wrap');
-const W = 372, H = 476;
+const W = 372, H = 461;
 let diffIdx = 1, curRankIdx = 0, timeLeft = 120, lastTick = Date.now(), started = false;
 let coins = new Array(), fx = new Array(), parts = new Array();
 let score = 0, best = Number(localStorage.getItem('cm_best') || 0), combo = 0;
 let cur = 0, nxt = 0, dropX = W / 2, canDrop = true, over = false, hammerMode = false;
-let actx = null, soundOn = true, bgmTimer = null, stepIdx = 0;
+let actx = null, soundOn = localStorage.getItem('cm_sound_on') !== '0', bgmTimer = null, stepIdx = 0;
 let lastSpawned = -1, repeatCount = 0;
 document.getElementById('bs').innerText = best;
+document.getElementById('mute-btn').innerText = soundOn ? '🔊' : '🔇';
 
 const NOTES = [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 349.23, 440.00, 523.25, 440.00, 349.23];
 
@@ -63,6 +64,7 @@ function initAudio() {
 
 function toggleMusic() {
   soundOn = !soundOn;
+  localStorage.setItem('cm_sound_on', soundOn ? '1' : '0');
   document.getElementById('mute-btn').innerText = soundOn ? '🔊' : '🔇';
   if (soundOn) initAudio();
 }
@@ -106,10 +108,7 @@ function updateTimerUI() {
   const m = String(Math.floor(sec / 60)).padStart(2, '0');
   const s = String(sec % 60).padStart(2, '0');
   const el = document.getElementById('timer-box');
-  if (el) {
-    el.innerText = `⏱ ${m}:${s}`;
-    el.classList.toggle('low', sec <= 15);
-  }
+  if (el) { el.innerText = `⏱ ${m}:${s}`; el.classList.toggle('low', sec <= 15); }
 }
 
 function endGame(reasonTitle) {

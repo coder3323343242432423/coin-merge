@@ -14,102 +14,107 @@
     }
     .rank-bar {
       width: 380px; display: flex; justify-content: space-between; align-items: center;
-      background: #292d42; padding: 7px 12px; border-radius: 12px;
-      margin-bottom: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      background: #292d42; padding: 6px 10px; border-radius: 12px;
+      margin-bottom: 5px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); gap: 6px;
     }
-    #rank-badge { font-size: 13px; font-weight: bold; color: #ffd166; }
-    #timer-box {
-      font-size: 15px; font-weight: 900; color: #34d399;
-      background: rgba(0,0,0,0.25); padding: 3px 10px; border-radius: 8px;
-    }
+    #rank-badge { font-size: 12px; font-weight: bold; color: #ffd166; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #timer-box { font-size: 14px; font-weight: 900; color: #34d399; flex-shrink: 0; background: rgba(0,0,0,0.25); padding: 3px 8px; border-radius: 8px; }
     #timer-box.low { color: #ff5a5f; animation: pulse 0.8s infinite; }
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-    #diff-btn { flex: none; padding: 5px 10px; font-size: 12px; border-radius: 8px; background: #3b4262; color: #fff; }
+    #diff-btn { flex: none; padding: 5px 8px; font-size: 11px; border-radius: 8px; background: #3b4262; color: #fff; }
     .top {
       width: 380px; display: flex; justify-content: space-between; align-items: center;
-      gap: 6px; background: #292d42; padding: 8px 12px; border-radius: 12px;
-      margin-bottom: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      gap: 3px; background: #292d42; padding: 6px 8px; border-radius: 12px;
+      margin-bottom: 5px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
     }
-    .stat { font-size: 11px; color: #a0a8c0; min-width: 60px; }
-    .stat span { display: block; font-size: 17px; font-weight: bold; color: #ffd166; }
-    .next { text-align: center; font-size: 11px; color: #a0a8c0; }
+    .stat { font-size: 10px; color: #a0a8c0; min-width: 44px; }
+    .stat span { display: block; font-size: 14px; font-weight: bold; color: #ffd166; }
+    .crystal-pill {
+      display: flex; align-items: center; gap: 3px; background: rgba(56, 189, 248, 0.16);
+      border: 1.5px solid #38bdf8; padding: 4px 7px; border-radius: 9px; cursor: pointer;
+      font-size: 12px; font-weight: 900; color: #7dd3fc; flex-shrink: 0;
+    }
+    .next { text-align: center; font-size: 9px; color: #a0a8c0; }
     #next-p {
-      width: 32px; height: 32px; border-radius: 50%; margin: 2px auto 0;
-      display: flex; align-items: center; justify-content: center; font-size: 12px;
+      width: 26px; height: 26px; border-radius: 50%; margin: 1px auto 0;
+      display: flex; align-items: center; justify-content: center; font-size: 10px;
       font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
       border: 2px solid rgba(255,255,255,0.5); box-shadow: inset 0 -3px 6px rgba(0,0,0,0.4);
     }
-    .icon-btn { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; background: #3b4262; color: #fff; font-size: 15px; border-radius: 10px; }
+    .icon-btn { flex: 0 0 28px; width: 28px; height: 28px; padding: 0; background: #3b4262; color: #fff; font-size: 13px; border-radius: 8px; }
+    #dj-bar {
+      display: none; width: 380px; background: linear-gradient(90deg, #3b1d5e, #1f2235);
+      border: 1.5px solid #c084fc; border-radius: 10px; padding: 5px 10px; margin-bottom: 5px;
+      align-items: center; justify-content: space-between; gap: 6px;
+      box-shadow: 0 0 12px rgba(192, 132, 252, 0.35);
+    }
+    .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; flex-shrink: 0; }
+    .eq-bars span { width: 3px; background: #e879f9; border-radius: 2px; animation: eqAnim 0.6s infinite alternate; }
+    .eq-bars span:nth-child(2) { animation-delay: 0.2s; background: #38bdf8; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.4s; background: #ffd166; }
+    .eq-bars.paused span { animation: none; height: 4px !important; }
+    @keyframes eqAnim { 0% { height: 3px; } 100% { height: 14px; } }
+    #dj-info { flex: 1; font-size: 11px; color: #f3e8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+    #dj-mute-btn { flex: none; width: 26px; height: 24px; padding: 0; background: rgba(255,255,255,0.12); color: #fff; border-radius: 6px; font-size: 13px; }
+    #dj-stop-btn { display: none; flex: none; width: 26px; height: 24px; padding: 0; background: #e63946; color: #fff; border-radius: 6px; font-size: 12px; }
     .evo {
       width: 380px; display: flex; justify-content: space-between; align-items: center;
-      background: rgba(41,45,66,0.65); padding: 5px 10px; border-radius: 8px; margin-bottom: 6px;
+      background: rgba(41,45,66,0.65); padding: 4px 10px; border-radius: 8px; margin-bottom: 5px;
     }
     .evo small { color: #6c7596; font-size: 10px; }
     .evo-coin {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; border-radius: 50%; font-size: 10px; font-weight: 900;
+      width: 23px; height: 23px; border-radius: 50%; font-size: 10px; font-weight: 900;
       box-shadow: inset 0 -2px 3px rgba(0,0,0,0.3);
     }
     #wrap {
-      position: relative; width: 380px; height: 480px;
+      position: relative; width: 380px; height: 465px;
       background: linear-gradient(180deg, #1f2235 0%, #282c44 100%);
       border: 4px solid #4a5173; border-top: none; border-radius: 0 0 16px 16px;
       cursor: pointer; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
     #wrap.hammer-mode { cursor: crosshair; border-color: #ff5a5f; box-shadow: 0 0 20px rgba(255,90,95,0.4); }
-    .btns { width: 380px; margin-top: 8px; display: flex; gap: 6px; }
-    button { flex: 1; padding: 11px 4px; border: none; border-radius: 10px; font-size: 12.5px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
+    .btns { width: 380px; margin-top: 7px; display: flex; gap: 6px; }
+    button { flex: 1; padding: 10px 4px; border: none; border-radius: 10px; font-size: 12.5px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
     button:active { transform: scale(0.96); }
     #shake { background: linear-gradient(135deg, #f77f00, #fcbf49); color: #1a1c2c; }
     #hammer { background: linear-gradient(135deg, #e63946, #ff758f); color: #fff; }
     #hammer.active { outline: 3px solid #fff; }
     #chat-btn { background: linear-gradient(135deg, #00b4d8, #0077b6); color: #fff; flex: 0.85; }
     #rst { flex: 0.45; background: #3b4262; color: #fff; font-size: 14px; }
-    #over, #lb-modal, #chat-modal, #mod-modal, #punish-modal {
+    #over, #lb-modal, #chat-modal, #mod-modal, #punish-modal, #shop-modal, #daily-modal, #dj-modal {
       position: absolute; inset: 0; background: rgba(16,18,28,0.95);
       display: none; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; z-index: 20; padding: 8px;
     }
     #mod-modal, #punish-modal { z-index: 30; }
     .lb-card {
-      position: relative; background: #292d42; width: 364px; max-height: 466px; padding: 12px;
+      position: relative; background: #292d42; width: 364px; max-height: 454px; padding: 11px;
       border-radius: 16px; border: 2px solid #4a5173; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
       display: flex; flex-direction: column;
     }
-    #lb-list {
-      display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
-      max-height: 270px; padding-right: 3px; margin-bottom: 8px;
-    }
-    #lb-list::-webkit-scrollbar, #chat-messages::-webkit-scrollbar, .mod-scroll::-webkit-scrollbar { width: 4px; }
-    #lb-list::-webkit-scrollbar-thumb, #chat-messages::-webkit-scrollbar-thumb, .mod-scroll::-webkit-scrollbar-thumb { background: #4a5173; border-radius: 4px; }
+    #lb-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 260px; padding-right: 3px; margin-bottom: 8px; }
+    #lb-list::-webkit-scrollbar, #chat-messages::-webkit-scrollbar, .mod-scroll::-webkit-scrollbar, #daily-grid::-webkit-scrollbar, #dj-list::-webkit-scrollbar { width: 4px; }
+    #lb-list::-webkit-scrollbar-thumb, #chat-messages::-webkit-scrollbar-thumb, .mod-scroll::-webkit-scrollbar-thumb, #daily-grid::-webkit-scrollbar-thumb, #dj-list::-webkit-scrollbar-thumb { background: #4a5173; border-radius: 4px; }
     .lb-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       background: #1f2235; padding: 6px 8px; border-radius: 11px;
       text-decoration: none; color: #fff; transition: background 0.15s; flex-shrink: 0;
     }
-    .lb-row:hover { background: #262a42; }
     .lb-row.elite-1 { background: linear-gradient(90deg, rgba(255,209,102,0.22), #1f2235); border: 1.5px solid #ffd166 !important; }
     .lb-row.elite-2 { background: linear-gradient(90deg, rgba(226,232,240,0.16), #1f2235); border: 1.5px solid #cbd5e1 !important; }
     .lb-row.elite-3 { background: linear-gradient(90deg, rgba(224,159,90,0.18), #1f2235); border: 1.5px solid #e09f5a !important; }
-    .lb-row.dev-row {
-      background: linear-gradient(90deg, rgba(230, 57, 70, 0.28), rgba(31, 34, 53, 0.95)) !important;
-      border: 1.5px solid #ff4d5a !important; box-shadow: 0 0 10px rgba(255, 77, 90, 0.35);
-    }
+    .lb-row.dev-row { background: linear-gradient(90deg, rgba(230, 57, 70, 0.28), rgba(31, 34, 53, 0.95)) !important; border: 1.5px solid #ff4d5a !important; }
     .lb-rank-num { width: 26px; font-size: 12px; font-weight: 900; text-align: center; flex-shrink: 0; color: #a0a8c0; }
     .lb-user { display: flex; align-items: center; gap: 7px; text-align: left; flex: 1; min-width: 0; }
     .lb-ava { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #4a5173; flex-shrink: 0; }
-    .elite-1 .lb-ava { border-color: #ffd166; }
-    .elite-2 .lb-ava { border-color: #cbd5e1; }
-    .elite-3 .lb-ava { border-color: #e09f5a; }
-    .dev-row .lb-ava { border-color: #ff4d5a !important; }
     .lb-info { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
     .lb-name { font-size: 12.5px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .dev-row .lb-name { color: #ff6b76; }
     .lb-badges-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
     .elite-badge { flex-shrink: 0; background: #ffd166; color: #1a1c2c; font-size: 8px; font-weight: 900; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; }
     .dev-badge { flex-shrink: 0; background: #e63946; color: #fff; font-size: 8px; font-weight: 800; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; }
     .mod-badge { flex-shrink: 0; background: #8b5cf6; color: #fff; font-size: 8px; font-weight: 800; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; }
-    .lb-sub { font-size: 9.5px; color: #a0a8c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-sub { font-size: 9.5px; color: #a0a8c0; }
     .lb-score { flex-shrink: 0; color: #ffd166; font-weight: 900; font-size: 13.5px; text-align: right; max-width: 80px; }
     .lb-divider { font-size: 10px; color: #a0a8c0; text-transform: uppercase; letter-spacing: 0.8px; margin: 2px 0; font-weight: bold; }
     #my-pos-box {
@@ -117,11 +122,7 @@
       border-radius: 10px; padding: 6px 10px; margin-bottom: 8px;
       display: none; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
     }
-    #chat-messages {
-      display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
-      height: 295px; background: #1a1d2e; padding: 8px; border-radius: 10px;
-      margin-bottom: 8px; text-align: left;
-    }
+    #chat-messages { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; height: 280px; background: #1a1d2e; padding: 8px; border-radius: 10px; margin-bottom: 8px; text-align: left; }
     .chat-msg { display: flex; gap: 7px; align-items: flex-start; background: #252940; padding: 6px 8px; border-radius: 10px; }
     .chat-msg.dev-msg { background: rgba(230, 57, 70, 0.2); border: 1px solid rgba(255, 77, 90, 0.5); }
     .chat-msg.mod-msg { background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.5); }
@@ -145,36 +146,140 @@
     .mod-msg .chat-author { color: #c4b5fd !important; }
     .dev-msg .chat-author { color: #ff6b76 !important; }
     .chat-time { font-size: 9px; color: #6c7596; margin-left: auto; flex-shrink: 0; }
-    .mod-mini-btn {
-      flex: none; padding: 1px 5px; font-size: 10px; border-radius: 5px;
-      background: #3b4262; color: #fff; margin-left: 2px;
-    }
+    .mod-mini-btn { flex: none; padding: 1px 5px; font-size: 10px; border-radius: 5px; background: #3b4262; color: #fff; margin-left: 2px; }
     .mod-mini-btn.del { background: rgba(230, 57, 70, 0.35); color: #ff8fa3; }
     .chat-text { font-size: 12.5px; color: #f1f5f9; word-wrap: break-word; line-height: 1.3; user-select: text; }
     #emoji-picker {
       display: none; grid-template-columns: repeat(8, 1fr); gap: 4px;
       background: #1f2235; border: 1.5px solid #4a5173; border-radius: 12px;
-      padding: 8px; margin-bottom: 8px; box-shadow: 0 -4px 16px rgba(0,0,0,0.4);
+      padding: 8px; margin-bottom: 8px;
     }
     .emoji-btn { padding: 4px 0; background: #292d42; border-radius: 7px; font-size: 17px; cursor: pointer; }
-    .emoji-btn:hover { background: #3b4262; transform: scale(1.1); }
     .chat-input-row { display: flex; gap: 5px; margin-bottom: 8px; align-items: center; }
     #emoji-toggle { flex: none; width: 36px; height: 36px; padding: 0; background: #3b4262; color: #ffd166; font-size: 18px; border-radius: 9px; }
-    #chat-input {
-      flex: 1; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid #4a5173;
-      background: #1f2235; color: #fff; font-size: 12.5px; outline: none; user-select: text;
-    }
-    #chat-input:focus { border-color: #ffd166; }
+    #chat-input { flex: 1; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid #4a5173; background: #1f2235; color: #fff; font-size: 12.5px; outline: none; user-select: text; }
     #chat-send { flex: none; width: 40px; height: 36px; padding: 0; background: #34d399; color: #1a1c2c; font-size: 16px; border-radius: 9px; }
-    #mute-banner {
-      display: none; background: rgba(230, 57, 70, 0.2); border: 1px solid #ff5a5f;
-      color: #ff8fa3; font-size: 11.5px; padding: 8px; border-radius: 9px; margin-bottom: 8px; font-weight: bold;
-    }
+    #mute-banner { display: none; background: rgba(230, 57, 70, 0.2); border: 1px solid #ff5a5f; color: #ff8fa3; font-size: 11.5px; padding: 8px; border-radius: 9px; margin-bottom: 8px; font-weight: bold; }
     .ban-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
     .ban-opt { background: #3b4262; color: #fff; padding: 8px 4px; font-size: 11.5px; border-radius: 8px; }
     .ban-opt.perm { background: #e63946; }
-    .mod-scroll { max-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin: 6px 0 10px; text-align: left; }
-    .mod-item { display: flex; justify-content: space-between; align-items: center; background: #1f2235; padding: 6px 8px; border-radius: 8px; font-size: 11.5px; }
+    .mod-scroll { max-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; text-align: left; }
+    .mod-item { display: flex; justify-content: space-between; align-items: center; background: #1f2235; padding: 5px 8px; border-radius: 8px; font-size: 11px; }
+    #promo-banner { display: none; background: linear-gradient(90deg, #e63946, #f77f00); color: #fff; font-size: 11px; font-weight: 900; padding: 6px 8px; border-radius: 9px; margin-bottom: 8px; }
+    .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .shop-item { position: relative; background: #1f2235; border: 1.5px solid #4a5173; border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .shop-item.hit { border-color: #ffd166; background: linear-gradient(180deg, rgba(255,209,102,0.14), #1f2235); }
+    .shop-tag { position: absolute; top: -8px; background: #ffd166; color: #1a1c2c; font-size: 9px; font-weight: 900; padding: 1px 6px; border-radius: 6px; }
+    .shop-amt { font-size: 17px; font-weight: 900; color: #7dd3fc; }
+    .shop-desc { font-size: 10px; color: #a0a8c0; }
+    .shop-buy { width: 100%; margin-top: 4px; padding: 7px 4px; background: #34d399; color: #1a1c2c; font-size: 12px; font-weight: 900; border-radius: 8px; }
+    .old-price { text-decoration: line-through; opacity: 0.65; font-size: 10px; margin-right: 3px; }
+    #daily-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; overflow-y: auto; max-height: 295px; padding: 4px 2px; margin-bottom: 8px; }
+    .day-cell { background: #1f2235; border: 1px solid #4a5173; border-radius: 9px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; }
+    .day-cell.gem { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+    .day-cell.done { opacity: 0.45; border-color: #34d399; }
+    .day-cell.today { border: 2px solid #ffd166; box-shadow: 0 0 8px rgba(255,209,102,0.5); transform: scale(1.03); }
+    #dj-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 235px; margin: 8px 0; text-align: left; }
+    .dj-track { display: flex; justify-content: space-between; align-items: center; background: #1f2235; padding: 8px 10px; border-radius: 10px; border: 1px solid #4a5173; }
+    #over, #lb-modal, #chat-modal, #mod-modal, #punish-modal, #shop-modal, #daily-modal, #dj-modal {
+      position: absolute; inset: 0; background: rgba(16,18,28,0.95);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; z-index: 20; padding: 8px;
+    }
+    #mod-modal, #punish-modal { z-index: 30; }
+    .lb-card {
+      position: relative; background: #292d42; width: 364px; max-height: 454px; padding: 11px;
+      border-radius: 16px; border: 2px solid #4a5173; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: flex; flex-direction: column;
+    }
+    #lb-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 260px; padding-right: 3px; margin-bottom: 8px; }
+    #lb-list::-webkit-scrollbar, #chat-messages::-webkit-scrollbar, .mod-scroll::-webkit-scrollbar, #daily-grid::-webkit-scrollbar, #dj-list::-webkit-scrollbar { width: 4px; }
+    #lb-list::-webkit-scrollbar-thumb, #chat-messages::-webkit-scrollbar-thumb, .mod-scroll::-webkit-scrollbar-thumb, #daily-grid::-webkit-scrollbar-thumb, #dj-list::-webkit-scrollbar-thumb { background: #4a5173; border-radius: 4px; }
+    .lb-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: #1f2235; padding: 6px 8px; border-radius: 11px;
+      text-decoration: none; color: #fff; transition: background 0.15s; flex-shrink: 0;
+    }
+    .lb-row.elite-1 { background: linear-gradient(90deg, rgba(255,209,102,0.22), #1f2235); border: 1.5px solid #ffd166 !important; }
+    .lb-row.elite-2 { background: linear-gradient(90deg, rgba(226,232,240,0.16), #1f2235); border: 1.5px solid #cbd5e1 !important; }
+    .lb-row.elite-3 { background: linear-gradient(90deg, rgba(224,159,90,0.18), #1f2235); border: 1.5px solid #e09f5a !important; }
+    .lb-row.dev-row { background: linear-gradient(90deg, rgba(230, 57, 70, 0.28), rgba(31, 34, 53, 0.95)) !important; border: 1.5px solid #ff4d5a !important; }
+    .lb-rank-num { width: 26px; font-size: 12px; font-weight: 900; text-align: center; flex-shrink: 0; color: #a0a8c0; }
+    .lb-user { display: flex; align-items: center; gap: 7px; text-align: left; flex: 1; min-width: 0; }
+    .lb-ava { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid #4a5173; flex-shrink: 0; }
+    .lb-info { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+    .lb-name { font-size: 12.5px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-badges-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+    .elite-badge { flex-shrink: 0; background: #ffd166; color: #1a1c2c; font-size: 8px; font-weight: 900; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; }
+    .dev-badge { flex-shrink: 0; background: #e63946; color: #fff; font-size: 8px; font-weight: 800; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; }
+    .mod-badge { flex-shrink: 0; background: #8b5cf6; color: #fff; font-size: 8px; font-weight: 800; padding: 1px 5px; border-radius: 4px; text-transform: uppercase; }
+    .lb-sub { font-size: 9.5px; color: #a0a8c0; }
+    .lb-score { flex-shrink: 0; color: #ffd166; font-weight: 900; font-size: 13.5px; text-align: right; max-width: 80px; }
+    .lb-divider { font-size: 10px; color: #a0a8c0; text-transform: uppercase; letter-spacing: 0.8px; margin: 2px 0; font-weight: bold; }
+    #my-pos-box {
+      background: rgba(56, 189, 248, 0.14); border: 1.5px solid #38bdf8;
+      border-radius: 10px; padding: 6px 10px; margin-bottom: 8px;
+      display: none; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
+    }
+    #chat-messages { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; height: 280px; background: #1a1d2e; padding: 8px; border-radius: 10px; margin-bottom: 8px; text-align: left; }
+    .chat-msg { display: flex; gap: 7px; align-items: flex-start; background: #252940; padding: 6px 8px; border-radius: 10px; }
+    .chat-msg.dev-msg { background: rgba(230, 57, 70, 0.2); border: 1px solid rgba(255, 77, 90, 0.5); }
+    .chat-msg.mod-msg { background: rgba(139, 92, 246, 0.18); border: 1px solid rgba(139, 92, 246, 0.5); }
+    .chat-msg.top-1 { background: linear-gradient(90deg, rgba(255,209,102,0.22), #252940); border: 1px solid rgba(255,209,102,0.6); }
+    .chat-msg.top-2 { background: linear-gradient(90deg, rgba(226,232,240,0.16), #252940); border: 1px solid rgba(203,213,225,0.5); }
+    .chat-msg.top-3 { background: linear-gradient(90deg, rgba(224,159,90,0.18), #252940); border: 1px solid rgba(224,159,90,0.5); }
+    .chat-ava { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0; margin-top: 2px; }
+    .chat-ava.male { border: 1.5px solid #38bdf8; }
+    .chat-ava.female { border: 1.5px solid #f472b6; }
+    .chat-ava.top-1-ava { border: 2px solid #ffd166 !important; }
+    .chat-ava.top-2-ava { border: 2px solid #cbd5e1 !important; }
+    .chat-ava.top-3-ava { border: 2px solid #e09f5a !important; }
+    .chat-body { flex: 1; min-width: 0; }
+    .chat-head { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; flex-wrap: wrap; }
+    .chat-author { font-size: 11px; font-weight: bold; color: #ffd166; text-decoration: none; max-width: 145px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-author.male { color: #38bdf8; }
+    .chat-author.female { color: #f472b6; }
+    .chat-author.top-1-name { color: #ffd166 !important; }
+    .chat-author.top-2-name { color: #e2e8f0 !important; }
+    .chat-author.top-3-name { color: #f59e0b !important; }
+    .mod-msg .chat-author { color: #c4b5fd !important; }
+    .dev-msg .chat-author { color: #ff6b76 !important; }
+    .chat-time { font-size: 9px; color: #6c7596; margin-left: auto; flex-shrink: 0; }
+    .mod-mini-btn { flex: none; padding: 1px 5px; font-size: 10px; border-radius: 5px; background: #3b4262; color: #fff; margin-left: 2px; }
+    .mod-mini-btn.del { background: rgba(230, 57, 70, 0.35); color: #ff8fa3; }
+    .chat-text { font-size: 12.5px; color: #f1f5f9; word-wrap: break-word; line-height: 1.3; user-select: text; }
+    #emoji-picker {
+      display: none; grid-template-columns: repeat(8, 1fr); gap: 4px;
+      background: #1f2235; border: 1.5px solid #4a5173; border-radius: 12px;
+      padding: 8px; margin-bottom: 8px;
+    }
+    .emoji-btn { padding: 4px 0; background: #292d42; border-radius: 7px; font-size: 17px; cursor: pointer; }
+    .chat-input-row { display: flex; gap: 5px; margin-bottom: 8px; align-items: center; }
+    #emoji-toggle { flex: none; width: 36px; height: 36px; padding: 0; background: #3b4262; color: #ffd166; font-size: 18px; border-radius: 9px; }
+    #chat-input { flex: 1; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid #4a5173; background: #1f2235; color: #fff; font-size: 12.5px; outline: none; user-select: text; }
+    #chat-send { flex: none; width: 40px; height: 36px; padding: 0; background: #34d399; color: #1a1c2c; font-size: 16px; border-radius: 9px; }
+    #mute-banner { display: none; background: rgba(230, 57, 70, 0.2); border: 1px solid #ff5a5f; color: #ff8fa3; font-size: 11.5px; padding: 8px; border-radius: 9px; margin-bottom: 8px; font-weight: bold; }
+    .ban-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0; }
+    .ban-opt { background: #3b4262; color: #fff; padding: 8px 4px; font-size: 11.5px; border-radius: 8px; }
+    .ban-opt.perm { background: #e63946; }
+    .mod-scroll { max-height: 80px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; text-align: left; }
+    .mod-item { display: flex; justify-content: space-between; align-items: center; background: #1f2235; padding: 5px 8px; border-radius: 8px; font-size: 11px; }
+    #promo-banner { display: none; background: linear-gradient(90deg, #e63946, #f77f00); color: #fff; font-size: 11px; font-weight: 900; padding: 6px 8px; border-radius: 9px; margin-bottom: 8px; }
+    .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .shop-item { position: relative; background: #1f2235; border: 1.5px solid #4a5173; border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .shop-item.hit { border-color: #ffd166; background: linear-gradient(180deg, rgba(255,209,102,0.14), #1f2235); }
+    .shop-tag { position: absolute; top: -8px; background: #ffd166; color: #1a1c2c; font-size: 9px; font-weight: 900; padding: 1px 6px; border-radius: 6px; }
+    .shop-amt { font-size: 17px; font-weight: 900; color: #7dd3fc; }
+    .shop-desc { font-size: 10px; color: #a0a8c0; }
+    .shop-buy { width: 100%; margin-top: 4px; padding: 7px 4px; background: #34d399; color: #1a1c2c; font-size: 12px; font-weight: 900; border-radius: 8px; }
+    .old-price { text-decoration: line-through; opacity: 0.65; font-size: 10px; margin-right: 3px; }
+    #daily-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; overflow-y: auto; max-height: 295px; padding: 4px 2px; margin-bottom: 8px; }
+    .day-cell { background: #1f2235; border: 1px solid #4a5173; border-radius: 9px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; }
+    .day-cell.gem { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+    .day-cell.done { opacity: 0.45; border-color: #34d399; }
+    .day-cell.today { border: 2px solid #ffd166; box-shadow: 0 0 8px rgba(255,209,102,0.5); transform: scale(1.03); }
+    #dj-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 235px; margin: 8px 0; text-align: left; }
+    .dj-track { display: flex; justify-content: space-between; align-items: center; background: #1f2235; padding: 8px 10px; border-radius: 10px; border: 1px solid #4a5173; }
   </style>
 </head>
 <body>
@@ -186,14 +291,23 @@
   <div class="top">
     <div class="stat">Монеты<span id="sc">0</span></div>
     <div class="stat">Рекорд<span id="bs">0</span></div>
-    <div class="next">Следующая<div id="next-p"></div></div>
-    <button class="icon-btn" onclick="openLeaderboard()" title="Топ-100 игроков">🏆</button>
+    <div class="crystal-pill" onclick="openShop()" title="Магазин кристаллов">💎 <span id="crystal-ui">0</span> +</div>
+    <div class="next">След.<div id="next-p"></div></div>
+    <button class="icon-btn" onclick="openDaily()" title="Ежедневные подарки">🎁</button>
+    <button class="icon-btn" onclick="openDJ()" title="Диджей на сервер">🎵</button>
+    <button class="icon-btn" onclick="openLeaderboard()" title="Топ-100">🏆</button>
     <button class="icon-btn" onclick="shareScore()" title="Поделиться">📢</button>
     <button class="icon-btn" id="mute-btn" onclick="toggleMusic()" title="Музыка">🔊</button>
   </div>
+  <div id="dj-bar">
+    <div class="eq-bars" id="dj-eq"><span></span><span></span><span></span></div>
+    <div id="dj-info">🎵 Диджей-эфир...</div>
+    <button id="dj-mute-btn" onclick="toggleDJMute()" title="Вкл/Выкл звук диджея">🔊</button>
+    <button id="dj-stop-btn" onclick="forceStopDJTrack()" title="Остановить трек на сервере">🛑</button>
+  </div>
   <div class="evo" id="evo-bar"></div>
   <div id="wrap">
-    <canvas id="cv" width="372" height="476"></canvas>
+    <canvas id="cv" width="372" height="461"></canvas>
     <div id="over">
       <h2 id="over-title" style="color:#ff5a5f;margin:0 0 8px">Стакан переполнен!</h2>
       <div id="final-rank" style="font-size:15px;color:#ffd166;margin-bottom:8px"></div>
@@ -208,6 +322,36 @@
         <div id="lb-list">Загрузка...</div>
         <div id="my-pos-box">Ваша позиция: <b>—</b></div>
         <button onclick="document.getElementById('lb-modal').style.display='none'" style="background:#fcbf49;color:#1a1c2c;padding:8px 24px;flex:none;">Закрыть</button>
+      </div>
+    </div>
+    <div id="shop-modal">
+      <div class="lb-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <h2 style="margin:0;color:#7dd3fc;font-size:17px;">💎 Магазин Кристаллов</h2>
+          <span style="font-size:12px;font-weight:bold;color:#ffd166;">Баланс: <b id="shop-bal">0</b> 💎</span>
+        </div>
+        <div style="font-size:10.5px;color:#a0a8c0;margin-bottom:8px;">За кристаллы можно ставить трек на весь сервер (50 💎)</div>
+        <div id="promo-banner"></div>
+        <div id="shop-grid" class="shop-grid"></div>
+        <button onclick="document.getElementById('shop-modal').style.display='none'" style="background:#3b4262;color:#fff;padding:8px 24px;flex:none;">Закрыть магазин</button>
+      </div>
+    </div>
+    <div id="daily-modal">
+      <div class="lb-card">
+        <h2 style="margin:0 0 4px;color:#ffd166;font-size:17px;">🎁 Календарь наград (30 дней)</h2>
+        <div style="font-size:10.5px;color:#a0a8c0;margin-bottom:6px;">Заходите каждый день, чтобы забрать кристаллы 💎!</div>
+        <div id="daily-grid"></div>
+        <button id="claim-daily-btn" onclick="claimDailyReward()" style="background:#34d399;color:#1a1c2c;padding:9px;margin-bottom:6px;flex:none;">Забрать награду дня!</button>
+        <button onclick="document.getElementById('daily-modal').style.display='none'" style="background:#3b4262;color:#fff;padding:7px;flex:none;font-size:12px;">Закрыть</button>
+      </div>
+    </div>
+    <div id="dj-modal">
+      <div class="lb-card">
+        <h2 style="margin:0 0 4px;color:#e879f9;font-size:17px;">🎧 Диджей на весь сервер</h2>
+        <div style="font-size:10.5px;color:#a0a8c0;margin-bottom:6px;">Стоимость: <b style="color:#7dd3fc;">50 💎</b> • Лимит трека: <b style="color:#ffd166;">до 7 минут</b></div>
+        <input id="dj-shout" type="text" maxlength="45" placeholder="Ваше послание всем игрокам (необязательно)..." style="padding:7px 9px;border-radius:8px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11.5px;user-select:text;">
+        <div id="dj-list"></div>
+        <button onclick="document.getElementById('dj-modal').style.display='none'" style="background:#3b4262;color:#fff;padding:8px;flex:none;">Закрыть пульт</button>
       </div>
     </div>
     <div id="chat-modal">
@@ -231,7 +375,6 @@
       <div class="lb-card" style="width:330px;">
         <h3 style="margin:0 0 4px;color:#ff6b76;font-size:16px;">🔨 Наказание игрока</h3>
         <div id="punish-target-name" style="font-size:13px;color:#ffd166;font-weight:bold;margin-bottom:6px;"></div>
-        <div style="font-size:11px;color:#a0a8c0;">Выберите срок запрета писать в чат:</div>
         <div class="ban-grid">
           <button class="ban-opt" onclick="applyMute(15)">⏱ 15 мин</button>
           <button class="ban-opt" onclick="applyMute(60)">⏱ 1 час</button>
@@ -245,17 +388,31 @@
       </div>
     </div>
     <div id="mod-modal">
-      <div class="lb-card" style="width:345px;">
-        <h3 style="margin:0 0 8px;color:#ff6b76;font-size:16px;">⚙️ Панель Разработчика</h3>
-        <div style="font-size:11px;color:#c4b5fd;text-align:left;font-weight:bold;">🛡️ Назначенные модераторы:</div>
-        <div id="mod-list-box" class="mod-scroll"></div>
-        <div style="display:flex;gap:5px;margin-bottom:10px;">
-          <input id="new-mod-id" type="number" placeholder="Числовой ID ВК (напр. 123456)" style="flex:1;padding:6px 8px;border-radius:7px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11.5px;user-select:text;">
-          <button onclick="addModById()" style="flex:none;padding:6px 12px;background:#8b5cf6;color:#fff;font-size:11.5px;border-radius:7px;">+ Добавить</button>
+      <div class="lb-card" style="width:350px;">
+        <h3 style="margin:0 0 6px;color:#ff6b76;font-size:15px;">⚙️ Панель Разработчика</h3>
+        <div style="font-size:10.5px;color:#ffd166;text-align:left;font-weight:bold;">🎉 Праздничная скидка в магазине:</div>
+        <div style="display:flex;gap:4px;margin:4px 0 8px;">
+          <input id="promo-title-inp" type="text" placeholder="Название акции" style="flex:1;padding:5px 7px;border-radius:7px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11px;user-select:text;">
+          <select id="promo-pct-inp" style="padding:5px;border-radius:7px;background:#1f2235;color:#ffd166;border:1px solid #4a5173;font-size:11px;">
+            <option value="0">0%</option><option value="15">-15%</option><option value="25">-25%</option><option value="35">-35%</option><option value="50">-50%</option>
+          </select>
+          <button onclick="saveGlobalPromo()" style="flex:none;padding:5px 9px;background:#f77f00;color:#1a1c2c;font-size:11px;border-radius:7px;">Ок</button>
         </div>
-        <div style="font-size:11px;color:#ff8fa3;text-align:left;font-weight:bold;">🚫 Заблокированные в чате:</div>
+        <div style="font-size:10.5px;color:#7dd3fc;text-align:left;font-weight:bold;">💎 Выдать кристаллы (компенсация):</div>
+        <div style="display:flex;gap:4px;margin:4px 0 8px;">
+          <input id="gift-vk-id" type="number" placeholder="ID ВК" style="width:110px;padding:5px 7px;border-radius:7px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11px;user-select:text;">
+          <input id="gift-amt" type="number" placeholder="Кол-во 💎" style="flex:1;padding:5px 7px;border-radius:7px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11px;user-select:text;">
+          <button onclick="adminGiveCrystals()" style="flex:none;padding:5px 9px;background:#34d399;color:#1a1c2c;font-size:11px;border-radius:7px;">Выдать</button>
+        </div>
+        <div style="font-size:10.5px;color:#c4b5fd;text-align:left;font-weight:bold;">🛡️ Модераторы:</div>
+        <div id="mod-list-box" class="mod-scroll"></div>
+        <div style="display:flex;gap:4px;margin-bottom:6px;">
+          <input id="new-mod-id" type="number" placeholder="Числовой ID ВК" style="flex:1;padding:5px 7px;border-radius:7px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11px;user-select:text;">
+          <button onclick="addModById()" style="flex:none;padding:5px 10px;background:#8b5cf6;color:#fff;font-size:11px;border-radius:7px;">+ Мод</button>
+        </div>
+        <div style="font-size:10.5px;color:#ff8fa3;text-align:left;font-weight:bold;">🚫 Баны в чате:</div>
         <div id="ban-list-box" class="mod-scroll"></div>
-        <button onclick="document.getElementById('mod-modal').style.display='none'" style="background:#fcbf49;color:#1a1c2c;padding:8px;flex:none;">Закрыть панель</button>
+        <button onclick="document.getElementById('mod-modal').style.display='none'" style="background:#fcbf49;color:#1a1c2c;padding:7px;flex:none;">Закрыть панель</button>
       </div>
     </div>
   </div>
@@ -265,7 +422,7 @@
     <button id="chat-btn" onclick="openChat()">💬 Чат</button>
     <button id="rst" onclick="resetGame()">🔄</button>
   </div>
-  <script src="vk.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <script src="vk.js?v=7"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>
