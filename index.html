@@ -57,29 +57,30 @@
       cursor: pointer; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
     #wrap.hammer-mode { cursor: crosshair; border-color: #ff5a5f; box-shadow: 0 0 20px rgba(255,90,95,0.4); }
-    .btns { width: 380px; margin-top: 8px; display: flex; gap: 8px; }
-    button { flex: 1; padding: 11px 6px; border: none; border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
+    .btns { width: 380px; margin-top: 8px; display: flex; gap: 6px; }
+    button { flex: 1; padding: 11px 4px; border: none; border-radius: 10px; font-size: 12.5px; font-weight: bold; cursor: pointer; transition: transform 0.1s; }
     button:active { transform: scale(0.96); }
     #shake { background: linear-gradient(135deg, #f77f00, #fcbf49); color: #1a1c2c; }
     #hammer { background: linear-gradient(135deg, #e63946, #ff758f); color: #fff; }
     #hammer.active { outline: 3px solid #fff; }
-    #rst { flex: 0.6; background: #3b4262; color: #fff; }
-    #over, #lb-modal {
+    #chat-btn { background: linear-gradient(135deg, #00b4d8, #0077b6); color: #fff; flex: 0.85; }
+    #rst { flex: 0.45; background: #3b4262; color: #fff; font-size: 14px; }
+    #over, #lb-modal, #chat-modal {
       position: absolute; inset: 0; background: rgba(16,18,28,0.95);
       display: none; flex-direction: column; align-items: center; justify-content: center;
       text-align: center; z-index: 20; padding: 8px;
     }
     .lb-card {
-      background: #292d42; width: 364px; max-height: 466px; padding: 12px; border-radius: 16px;
-      border: 2px solid #4a5173; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      position: relative; background: #292d42; width: 364px; max-height: 466px; padding: 12px;
+      border-radius: 16px; border: 2px solid #4a5173; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
       display: flex; flex-direction: column;
     }
     #lb-list {
       display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
       max-height: 270px; padding-right: 3px; margin-bottom: 8px;
     }
-    #lb-list::-webkit-scrollbar { width: 4px; }
-    #lb-list::-webkit-scrollbar-thumb { background: #4a5173; border-radius: 4px; }
+    #lb-list::-webkit-scrollbar, #chat-messages::-webkit-scrollbar { width: 4px; }
+    #lb-list::-webkit-scrollbar-thumb, #chat-messages::-webkit-scrollbar-thumb { background: #4a5173; border-radius: 4px; }
     .lb-row {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       background: #1f2235; padding: 6px 8px; border-radius: 11px;
@@ -107,33 +108,62 @@
     .lb-badges-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
     .elite-badge {
       flex-shrink: 0; background: #ffd166; color: #1a1c2c; font-size: 8px; font-weight: 900;
-      padding: 1px 4px; border-radius: 4px; text-transform: uppercase;
+      padding: 1px 5px; border-radius: 4px; text-transform: uppercase;
     }
     .dev-badge {
       flex-shrink: 0; background: #e63946; color: #fff; font-size: 8px; font-weight: 800;
-      padding: 1px 4px; border-radius: 4px; text-transform: uppercase;
+      padding: 1px 5px; border-radius: 4px; text-transform: uppercase;
     }
     .lb-sub { font-size: 9.5px; color: #a0a8c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lb-score {
-      flex-shrink: 0; color: #ffd166; font-weight: 900; font-size: 13.5px;
-      text-align: right; max-width: 80px;
-    }
-    .lb-divider {
-      font-size: 10px; color: #a0a8c0; text-transform: uppercase; letter-spacing: 0.8px;
-      margin: 2px 0; font-weight: bold;
-    }
+    .lb-score { flex-shrink: 0; color: #ffd166; font-weight: 900; font-size: 13.5px; text-align: right; max-width: 80px; }
+    .lb-divider { font-size: 10px; color: #a0a8c0; text-transform: uppercase; letter-spacing: 0.8px; margin: 2px 0; font-weight: bold; }
     #my-pos-box {
-      background: rgba(56, 189, 248, 0.14);
-      border: 1.5px solid #38bdf8;
-      border-radius: 10px;
-      padding: 6px 10px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
+      background: rgba(56, 189, 248, 0.14); border: 1.5px solid #38bdf8;
+      border-radius: 10px; padding: 6px 10px; margin-bottom: 8px;
+      display: none; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
     }
+    #chat-messages {
+      display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+      height: 300px; background: #1a1d2e; padding: 8px; border-radius: 10px;
+      margin-bottom: 8px; text-align: left;
+    }
+    .chat-msg { display: flex; gap: 7px; align-items: flex-start; background: #252940; padding: 6px 8px; border-radius: 10px; }
+    .chat-msg.dev-msg { background: rgba(230, 57, 70, 0.2); border: 1px solid rgba(255, 77, 90, 0.5); }
+    .chat-msg.top-1 { background: linear-gradient(90deg, rgba(255,209,102,0.22), #252940); border: 1px solid rgba(255,209,102,0.6); }
+    .chat-msg.top-2 { background: linear-gradient(90deg, rgba(226,232,240,0.16), #252940); border: 1px solid rgba(203,213,225,0.5); }
+    .chat-msg.top-3 { background: linear-gradient(90deg, rgba(224,159,90,0.18), #252940); border: 1px solid rgba(224,159,90,0.5); }
+    .chat-ava { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0; margin-top: 2px; }
+    .chat-ava.male { border: 1.5px solid #38bdf8; }
+    .chat-ava.female { border: 1.5px solid #f472b6; }
+    .chat-ava.top-1-ava { border: 2px solid #ffd166 !important; }
+    .chat-ava.top-2-ava { border: 2px solid #cbd5e1 !important; }
+    .chat-ava.top-3-ava { border: 2px solid #e09f5a !important; }
+    .chat-body { flex: 1; min-width: 0; }
+    .chat-head { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
+    .chat-author { font-size: 11px; font-weight: bold; color: #ffd166; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-author.male { color: #38bdf8; }
+    .chat-author.female { color: #f472b6; }
+    .chat-author.top-1-name { color: #ffd166 !important; }
+    .chat-author.top-2-name { color: #e2e8f0 !important; }
+    .chat-author.top-3-name { color: #f59e0b !important; }
+    .dev-msg .chat-author { color: #ff6b76; }
+    .chat-time { font-size: 9px; color: #6c7596; margin-left: auto; flex-shrink: 0; }
+    .chat-text { font-size: 12.5px; color: #f1f5f9; word-wrap: break-word; line-height: 1.3; user-select: text; }
+    #emoji-picker {
+      display: none; grid-template-columns: repeat(8, 1fr); gap: 4px;
+      background: #1f2235; border: 1.5px solid #4a5173; border-radius: 12px;
+      padding: 8px; margin-bottom: 8px; box-shadow: 0 -4px 16px rgba(0,0,0,0.4);
+    }
+    .emoji-btn { padding: 4px 0; background: #292d42; border-radius: 7px; font-size: 17px; cursor: pointer; }
+    .emoji-btn:hover { background: #3b4262; transform: scale(1.1); }
+    .chat-input-row { display: flex; gap: 5px; margin-bottom: 8px; align-items: center; }
+    #emoji-toggle { flex: none; width: 36px; height: 36px; padding: 0; background: #3b4262; color: #ffd166; font-size: 18px; border-radius: 9px; }
+    #chat-input {
+      flex: 1; height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid #4a5173;
+      background: #1f2235; color: #fff; font-size: 12.5px; outline: none; user-select: text;
+    }
+    #chat-input:focus { border-color: #ffd166; }
+    #chat-send { flex: none; width: 40px; height: 36px; padding: 0; background: #34d399; color: #1a1c2c; font-size: 16px; border-radius: 9px; }
   </style>
 </head>
 <body>
@@ -169,10 +199,24 @@
         <button onclick="document.getElementById('lb-modal').style.display='none'" style="background:#fcbf49;color:#1a1c2c;padding:8px 24px;flex:none;">Закрыть</button>
       </div>
     </div>
+    <div id="chat-modal">
+      <div class="lb-card">
+        <h2 style="margin:0 0 6px;color:#ffd166;font-size:17px;">🌍 Всемирный чат</h2>
+        <div id="chat-messages">Загрузка сообщений...</div>
+        <div id="emoji-picker"></div>
+        <div class="chat-input-row">
+          <button id="emoji-toggle" onclick="toggleEmojiPicker()" title="Смайлики">😊</button>
+          <input id="chat-input" type="text" maxlength="120" placeholder="Написать в чат..." onkeydown="if(event.key==='Enter') sendChatMessage()">
+          <button id="chat-send" onclick="sendChatMessage()">➤</button>
+        </div>
+        <button onclick="closeChat()" style="background:#3b4262;color:#fff;padding:8px 24px;flex:none;">Закрыть чат</button>
+      </div>
+    </div>
   </div>
   <div class="btns">
     <button id="shake" onclick="runWithAd(shakeBox)">⚡ Встряхнуть</button>
     <button id="hammer" onclick="runWithAd(toggleHammer)">🔨 Удалить</button>
+    <button id="chat-btn" onclick="openChat()">💬 Чат</button>
     <button id="rst" onclick="resetGame()">🔄</button>
   </div>
   <script src="vk.js"></script>
