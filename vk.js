@@ -374,7 +374,13 @@ function playRealAudioUrl(url, elapsedSec) {
   if (djAudio) { try { djAudio.pause(); djAudio.src = ''; } catch (e) {} }
   djAudio = new Audio(url);
   djAudio.volume = 0.65;
-  djAudio.loop = true;
+
+  djAudio.addEventListener('ended', function() {
+    if (!djAudio || djMuted) return;
+    djAudio.currentTime = 0;
+    djAudio.play().catch(function() {});
+  });
+
   if (!djMuted) djAudio.play().catch(function() {});
   if (djCutoffTimer) clearTimeout(djCutoffTimer);
   djCutoffTimer = setTimeout(stopDJAudio, Math.max(1000, (MAX_TRACK_SECONDS - elapsedSec) * 1000));
