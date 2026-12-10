@@ -197,13 +197,18 @@ async function syncCloudBank() {
 }
 
 async function addCrystalsToUser(targetUid, delta) {
+  let nextVal = 0;
+  if (targetUid === playerProfile.id) {
+    nextVal = Math.max(0, CrystalVault.get() + Math.floor(delta));
+    CrystalVault.setVerified(nextVal);
+  }
   let bank = (await cloudGet(BANK_URL)) || {};
-  const prev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
-  const nextVal = Math.max(0, prev + Math.floor(delta));
-  bank[targetUid] = { v: nextVal, s: CrystalVault.signForCloud(targetUid, nextVal) };
-  if (targetUid === playerProfile.id) CrystalVault.setVerified(nextVal);
+  const cloudPrev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
+  const finalVal = targetUid === playerProfile.id ? Math.max(nextVal, cloudPrev + Math.floor(delta)) : Math.max(0, cloudPrev + Math.floor(delta));
+  bank[targetUid] = { v: finalVal, s: CrystalVault.signForCloud(targetUid, finalVal) };
+  if (targetUid === playerProfile.id) CrystalVault.setVerified(finalVal);
   await cloudSave(BANK_URL, bank);
-  return nextVal;
+  return finalVal;
 }
 
 function openShop() {
@@ -219,7 +224,9 @@ function openShop() {
   }).join('');
 }
 
+let isBuyingPack = false;
 async function buyCrystalPack(itemId, amount) {
+  if (isBuyingPack) return;
   if (!isVK || !window.vkBridge) {
     if (isDeveloper(playerProfile.vkId, playerProfile.name)) {
       await addCrystalsToUser(playerProfile.id, amount);
@@ -227,14 +234,19 @@ async function buyCrystalPack(itemId, amount) {
     } else alert('Покупка голосами доступна внутри ВКонтакте.');
     return;
   }
+  isBuyingPack = true;
   vkBridge.send('VKWebAppShowOrderBox', { type: 'item', item: itemId })
     .then(async function(d) {
       if (d && (d.success === false || d.status === 'cancel' || d.status === 'fail')) return;
       await addCrystalsToUser(playerProfile.id, amount);
       alert('Успешно! Начислено ' + amount + ' 💎!');
     })
-    .catch(function() { alert('Оплата отменена.'); });
+    .catch(function() { alert('Оплата отменена или окно ВК ещё закрывается — попробуйте через пару секунд.'); })
+    .finally(function() {
+      setTimeout(function() { isBuyingPack = false; }, 1200);
+    });
 }
+
 function getLocalDateStrings() {
   const now = new Date();
   const y = now.getFullYear();
