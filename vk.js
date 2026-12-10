@@ -386,7 +386,9 @@ function playRealAudioUrl(url, elapsedSec) {
   djCutoffTimer = setTimeout(stopDJAudio, Math.max(1000, (MAX_TRACK_SECONDS - elapsedSec) * 1000));
 }
 
+let djLocalLockUntil = 0;
 async function syncDJRadio() {
+  if (Date.now() < djLocalLockUntil) return;
   const dj = await cloudGet(DJ_URL);
   if (!dj || !dj.trackUrl || !dj.startedAt) { stopDJAudio(); return; }
   const elapsedSec = (Date.now() - dj.startedAt) / 1000;
@@ -484,6 +486,7 @@ async function orderDJTrack(idx) {
   const stopBtn = document.getElementById('dj-stop-btn');
   const amIStaff = isDeveloper(playerProfile.vkId, playerProfile.name) || isModerator(playerProfile.vkId);
   if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
+  djLocalLockUntil = Date.now() + 25000;
   playRealAudioUrl(tr.url, 0);
 
   await cloudSave(DJ_URL, payload);
