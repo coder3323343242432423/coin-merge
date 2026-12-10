@@ -148,6 +148,11 @@ async function fetchVKUser() {
       localStorage.setItem('cm_player_name', playerProfile.name); localStorage.setItem('cm_player_photo', playerProfile.photo);
       localStorage.setItem('cm_player_sex', String(playerProfile.sex)); localStorage.setItem('cm_player_bdate', playerProfile.bdate);
       CrystalVault.loadLocal();
+      const st = await vkBridge.send('VKWebAppStorageGet', { keys: ['cm_crystals'] }).catch(() => null);
+      if (st && st.keys && st.keys[0] && st.keys[0].value) {
+        const vkVal = Number(st.keys[0].value) || 0;
+        if (vkVal > CrystalVault.get()) CrystalVault.setVerified(vkVal);
+      }
     }
   } catch (e) {}
 }
@@ -203,6 +208,9 @@ async function addCrystalsToUser(targetUid, delta) {
   if (targetUid === playerProfile.id) {
     nextVal = Math.max(0, CrystalVault.get() + Math.floor(delta));
     CrystalVault.setVerified(nextVal);
+    if (window.vkBridge) {
+      vkBridge.send('VKWebAppStorageSet', { key: 'cm_crystals', value: String(nextVal) }).catch(() => {});
+    }
   }
   let bank = (await cloudGet(BANK_URL)) || {};
   const cloudPrev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
