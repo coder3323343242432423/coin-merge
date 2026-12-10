@@ -202,17 +202,23 @@ async function syncCloudBank() {
   const bank = await cloudGet(BANK_URL);
   if (bank && bank[playerProfile.id]) {
     const rec = bank[playerProfile.id];
-    if (CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s && rec.v > CrystalVault.get()) {
-      CrystalVault.setVerified(rec.v);
+    if (CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s) {
+      const localTs = Number(localStorage.getItem('cm_vault_ts_' + playerProfile.id) || 0);
+      if ((rec.ts && rec.ts > localTs) || (!rec.ts && rec.v > CrystalVault.get())) {
+        CrystalVault.setVerified(rec.v);
+        if (rec.ts) localStorage.setItem('cm_vault_ts_' + playerProfile.id, String(rec.ts));
+      }
     }
   }
 }
 
 async function addCrystalsToUser(targetUid, delta) {
   let nextVal = 0;
+  const nowTs = Date.now();
   if (targetUid === playerProfile.id) {
     nextVal = Math.max(0, CrystalVault.get() + Math.floor(delta));
     CrystalVault.setVerified(nextVal);
+    localStorage.setItem('cm_vault_ts_' + playerProfile.id, String(nowTs));
     if (window.vkBridge) {
       vkBridge.send('VKWebAppStorageSet', { key: 'cm_crystals', value: String(nextVal) }).catch(() => {});
     }
@@ -220,7 +226,7 @@ async function addCrystalsToUser(targetUid, delta) {
   let bank = (await cloudGet(BANK_URL)) || {};
   const cloudPrev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
   const finalVal = targetUid === playerProfile.id ? nextVal : Math.max(0, cloudPrev + Math.floor(delta));
-  bank[targetUid] = { v: finalVal, s: CrystalVault.signForCloud(targetUid, finalVal) };
+  bank[targetUid] = { v: finalVal, s: CrystalVault.signForCloud(targetUid, finalVal), ts: nowTs };
   await cloudSave(BANK_URL, bank);
   return finalVal;
 }
