@@ -342,10 +342,16 @@ async function claimDailyReward() {
 
 const ITUNES_API = 'https://itunes.' + 'apple' + '.com/search?term=';
 let currentSearchTracks = new Array();
-const MAX_TRACK_SECONDS = 420;
+let djRadioState = { current: null, queue: new Array() };
+let djLocalLockUntil = 0;
+
+function getTrackLimitSec(queueLen) {
+  return queueLen > 0 ? 180 : 420;
+}
 
 function stopDJAudio() {
   if (djCutoffTimer) { clearTimeout(djCutoffTimer); djCutoffTimer = null; }
+  if (window.djLoopGuard) { clearInterval(window.djLoopGuard); window.djLoopGuard = null; }
   if (djAudio) { try { djAudio.pause(); djAudio.src = ''; } catch (e) {} djAudio = null; }
   currentDjId = '';
   const bar = document.getElementById('dj-bar');
@@ -364,35 +370,79 @@ function toggleDJMute() {
   }
 }
 
-async function forceStopDJTrack() {
-  stopDJAudio();
-  await cloudSave(DJ_URL, {});
-  alert('Трек принудительно остановлен для всех игроков!');
+function renderDJQueueUI() {
+  const qBox = document.getElementById('dj-queue-box');
+  if (!qBox) return;
+  const q = djRadioState.queue || new Array();
+  const cur = djRadioState.current;
+  if (!cur && q.length === 0) {
+    qBox.innerHTML = '⏳ <b>Очередь пуста</b> — ваш трек заиграет сразу!';
+    return;
+  }
+  let html = '';
+  if (cur) html += '<div>▶️ <b>Сейчас играет:</b> ' + escapeHTML(cur.djName) + ' — ' + escapeHTML(cur.title) + '</div>';
+  html += '<div style="margin-top:3px;color:#7dd3fc;">👥 <b>Людей в очереди: ' + q.length + '</b>' + (q.length > 0 ? ' (лимит трека 3 мин)' : '') + '</div>';
+  if (q.length > 0) {
+    html += '<div style="margin-top:4px;max-height:54px;overflow-y:auto;font-size:10.5px;color:#cbd5e1;">' +
+      q.map(function(item, i) { return (i + 1) + '. ' + escapeHTML(item.djName) + ' — ' + escapeHTML(item.title); }).join('<br>') +
+      '</div>';
+  }
+  qBox.innerHTML = html;
 }
 
-function playRealAudioUrl(url, elapsedSec) {
+function playRealAudioUrl(url, remainSec) {
   if (djAudio) { try { djAudio.pause(); djAudio.src = ''; } catch (e) {} }
   djAudio = new Audio(url);
   djAudio.volume = 0.65;
 
-  djAudio.addEventListener('ended', function() {
-    if (!djAudio || djMuted) return;
-    djAudio.currentTime = 0;
-    djAudio.play().catch(function() {});
-  });
+  if (window.djLoopGuard) clearInterval(window.djLoopGuard);
+  window.djLoopGuard = setInterval(function() {
+    if (!djAudio || djMuted || document.hidden) return;
+    if (djAudio.ended || (djAudio.paused && djAudio.currentTime > 0)) {
+      djAudio.currentTime = 0;
+      djAudio.play().catch(function() {});
+    }
+  }, 1500);
 
   if (!djMuted) djAudio.play().catch(function() {});
   if (djCutoffTimer) clearTimeout(djCutoffTimer);
-  djCutoffTimer = setTimeout(stopDJAudio, Math.max(1000, (MAX_TRACK_SECONDS - elapsedSec) * 1000));
+  djCutoffTimer = setTimeout(advanceDJQueue, Math.max(1000, remainSec * 1000));
 }
 
-let djLocalLockUntil = 0;
-async function syncDJRadio() {
-  if (Date.now() < djLocalLockUntil) return;
-  const dj = await cloudGet(DJ_URL);
-  if (!dj || !dj.trackUrl || !dj.startedAt) { stopDJAudio(); return; }
-  const elapsedSec = (Date.now() - dj.startedAt) / 1000;
-  if (elapsedSec >= MAX_TRACK_SECONDS || elapsedSec < 0) { stopDJAudio(); return; }
+async function advanceDJQueue() {
+  const q = djRadioState.queue || new Array();
+  if (q.length > 0) {
+    const nextTrack = q.shift();
+    nextTrack.startedAt = Date.now();
+    djRadioState = { current: nextTrack, queue: q };
+    djLocalLockUntil = Date.now() + 25000;
+    applyDJStateToScreen();
+    await cloudSave(DJ_URL, djRadioState);
+  } else {
+    djRadioState = { current: null, queue: new Array() };
+    stopDJAudio();
+    renderDJQueueUI();
+    await cloudSave(DJ_URL, { stopped: true, queue: new Array() });
+  }
+}
+
+async function forceStopDJTrack() {
+  await advanceDJQueue();
+  alert('Текущий трек пропущен! Если в очереди были люди — запущен следующий.');
+}
+
+function applyDJStateToScreen() {
+  renderDJQueueUI();
+  const cur = djRadioState.current;
+  const q = djRadioState.queue || new Array();
+  if (!cur || !cur.trackUrl || !cur.startedAt) { stopDJAudio(); return; }
+
+  const limitSec = getTrackLimitSec(q.length);
+  const elapsedSec = (Date.now() - cur.startedAt) / 1000;
+  if (elapsedSec >= limitSec || elapsedSec < 0) {
+    advanceDJQueue();
+    return;
+  }
 
   const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
   const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
@@ -404,13 +454,32 @@ async function syncDJRadio() {
   eq.classList.toggle('paused', djMuted);
   if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
 
-  const shoutTxt = dj.shout ? ' — «' + escapeHTML(dj.shout) + '»' : '';
-  info.innerHTML = '🎧 <b>' + escapeHTML(dj.djName) + '</b>: ' + escapeHTML(dj.title) + shoutTxt;
+  const shoutTxt = cur.shout ? ' — «' + escapeHTML(cur.shout) + '»' : '';
+  const queueTag = q.length > 0 ? ' <span style="color:#7dd3fc;">[Очередь: ' + q.length + ']</span>' : '';
+  info.innerHTML = '🎧 <b>' + escapeHTML(cur.djName) + '</b>: ' + escapeHTML(cur.title) + shoutTxt + queueTag;
 
-  if (currentDjId !== dj.playId) {
-    currentDjId = dj.playId;
-    playRealAudioUrl(dj.trackUrl, elapsedSec);
+  if (currentDjId !== cur.playId) {
+    currentDjId = cur.playId;
+    playRealAudioUrl(cur.trackUrl, limitSec - elapsedSec);
   }
+}
+
+async function syncDJRadio() {
+  if (Date.now() < djLocalLockUntil) return;
+  const raw = await cloudGet(DJ_URL);
+  if (!raw) return;
+  if (raw.stopped && (!raw.queue || raw.queue.length === 0)) {
+    djRadioState = { current: null, queue: new Array() };
+    stopDJAudio();
+    renderDJQueueUI();
+    return;
+  }
+  if (raw.current || Array.isArray(raw.queue)) {
+    djRadioState = { current: raw.current || null, queue: Array.isArray(raw.queue) ? raw.queue : new Array() };
+  } else if (raw.trackUrl) {
+    djRadioState = { current: raw, queue: new Array() };
+  }
+  applyDJStateToScreen();
 }
 
 function renderDJTracksList() {
@@ -419,9 +488,11 @@ function renderDJTracksList() {
     listEl.innerHTML = '<div style="color:#a0a8c0;text-align:center;padding:12px;font-size:12px;">Ничего не найдено. Попробуйте другой запрос!</div>';
     return;
   }
+  const isBusy = Boolean(djRadioState.current);
+  const btnText = isBusy ? 'В очередь 50 💎' : '50 💎';
   listEl.innerHTML = currentSearchTracks.map(function(tr, idx) {
     const imgHtml = tr.cover ? '<img src="' + tr.cover + '" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex-shrink:0;">' : '';
-    return '<div class="dj-track" style="gap:8px;">' + imgHtml + '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(tr.title) + '</div><div style="font-size:10px;color:#a0a8c0;">Реальный звук • ' + tr.dur + '</div></div><button onclick="orderDJTrack(' + idx + ')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11.5px;border-radius:8px;">50 💎</button></div>';
+    return '<div class="dj-track" style="gap:8px;">' + imgHtml + '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(tr.title) + '</div><div style="font-size:10px;color:#a0a8c0;">Реальный звук • ' + tr.dur + '</div></div><button onclick="orderDJTrack(' + idx + ')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11px;border-radius:8px;">' + btnText + '</button></div>';
   }).join('');
 }
 
@@ -452,13 +523,13 @@ function searchRealTracks(customQuery) {
     renderDJTracksList();
   };
 
-  script.src = 'https://itunes.' + 'apple' + '.com/search?term=' + encodeURIComponent(q) + '&country=RU&media=music&entity=song&limit=15&callback=' + cbName;
+  script.src = ITUNES_API + encodeURIComponent(q) + '&country=RU&media=music&entity=song&limit=15&callback=' + cbName;
   document.body.appendChild(script);
 }
 
-
 function openDJ() {
   document.getElementById('dj-modal').style.display = 'flex';
+  renderDJQueueUI();
   searchRealTracks('Phonk');
 }
 
@@ -475,22 +546,29 @@ async function orderDJTrack(idx) {
   if (rawShout && containsProfanity(rawShout)) { alert('Текст послания заблокирован цензурой!'); return; }
 
   await addCrystalsToUser(playerProfile.id, -50);
-  const payload = { playId: 'dj_' + Date.now(), djName: playerProfile.name, title: tr.title, trackUrl: tr.url, shout: rawShout, startedAt: Date.now() };
-  document.getElementById('dj-modal').style.display = 'none';
+  const newItem = { playId: 'dj_' + Date.now() + '_' + Math.floor(Math.random() * 999), djName: playerProfile.name, title: tr.title, trackUrl: tr.url, shout: rawShout, startedAt: 0 };
   document.getElementById('dj-shout').value = '';
 
-  currentDjId = payload.playId;
-  const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
-  bar.style.display = 'flex';
-  info.innerHTML = '🎧 <b>' + escapeHTML(payload.djName) + '</b>: ' + escapeHTML(tr.title) + (rawShout ? ' — «' + escapeHTML(rawShout) + '»' : '');
-  const stopBtn = document.getElementById('dj-stop-btn');
-  const amIStaff = isDeveloper(playerProfile.vkId, playerProfile.name) || isModerator(playerProfile.vkId);
-  if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
-  djLocalLockUntil = Date.now() + 25000;
-  playRealAudioUrl(tr.url, 0);
+  const fresh = await cloudGet(DJ_URL);
+  if (fresh && (fresh.current || Array.isArray(fresh.queue))) {
+    djRadioState = { current: fresh.current || null, queue: Array.isArray(fresh.queue) ? fresh.queue : new Array() };
+  }
 
-  await cloudSave(DJ_URL, payload);
+  djLocalLockUntil = Date.now() + 25000;
+  if (!djRadioState.current) {
+    newItem.startedAt = Date.now();
+    djRadioState.current = newItem;
+    document.getElementById('dj-modal').style.display = 'none';
+    applyDJStateToScreen();
+  } else {
+    djRadioState.queue.push(newItem);
+    applyDJStateToScreen();
+    renderDJTracksList();
+    alert('Сейчас играет другой трек! Ваша песня добавлена в очередь на #' + djRadioState.queue.length + ' место.');
+  }
+  await cloudSave(DJ_URL, djRadioState);
 }
+
 function mergeLocalPlayer(list) {
   const myScore = typeof best !== 'undefined' ? best : 0;
   if (myScore > 0) {
