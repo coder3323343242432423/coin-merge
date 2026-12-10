@@ -192,7 +192,9 @@ async function syncCloudBank() {
   const bank = await cloudGet(BANK_URL);
   if (bank && bank[playerProfile.id]) {
     const rec = bank[playerProfile.id];
-    if (CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s) CrystalVault.setVerified(rec.v);
+    if (CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s && rec.v > CrystalVault.get()) {
+      CrystalVault.setVerified(rec.v);
+    }
   }
 }
 
@@ -204,12 +206,11 @@ async function addCrystalsToUser(targetUid, delta) {
   }
   let bank = (await cloudGet(BANK_URL)) || {};
   const cloudPrev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
-  const finalVal = targetUid === playerProfile.id ? Math.max(nextVal, cloudPrev + Math.floor(delta)) : Math.max(0, cloudPrev + Math.floor(delta));
+  const finalVal = targetUid === playerProfile.id ? nextVal : Math.max(0, cloudPrev + Math.floor(delta));
   bank[targetUid] = { v: finalVal, s: CrystalVault.signForCloud(targetUid, finalVal) };
-  if (targetUid === playerProfile.id) CrystalVault.setVerified(finalVal);
   await cloudSave(BANK_URL, bank);
   return finalVal;
-}
+}*
 
 function openShop() {
   document.getElementById('shop-modal').style.display = 'flex';
