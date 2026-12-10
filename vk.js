@@ -13,18 +13,19 @@ let playerProfile = {
 };
 localStorage.setItem('cm_player_id', playerProfile.id);
 
-const LB_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_top100_v1';
-const CHAT_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_global_chat_v1';
-const MOD_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_mod_system_v2';
-const BANK_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_bank_v1';
-const DJ_URL = 'https://kvdb.io' + '/A8k9Lm2Pq7Xr4Zt6Vn1Bw5/coin_merge_dj_radio_v1';
+const BLOB_BASE = 'https://jsonblob.com' + '/api/jsonBlob/01a25efe-63d0-7667-b0fe-c5f61f5e6140';
+const LB_URL = BLOB_BASE + '#lb';
+const CHAT_URL = BLOB_BASE + '#chat';
+const MOD_URL = BLOB_BASE + '#mod';
+const BANK_URL = BLOB_BASE + '#bank';
+const DJ_URL = BLOB_BASE + '#dj';
 
 const CrystalVault = (function() {
   let _bal = 0;
   const _salt = 'CM_9948_SECRET_KEY_' + DEV_VK_ID;
   function _sign(uid, val) {
     let h = 2166136261;
-    const str = `${uid}:${val}:${_salt}`;
+    const str = uid + ':' + val + ':' + _salt;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(16);
   }
@@ -103,12 +104,38 @@ function containsProfanity(text) {
 
 function escapeHTML(str) { return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 
-async function fetchWithTimeout(url, options = {}, timeout = 2000) {
+async function cloudGet(url) {
+  const parts = url.split('#');
+  const cleanUrl = parts[0], key = parts[1];
   const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeout);
-  try { const r = await fetch(url, { ...options, signal: controller.signal }); clearTimeout(id); return r; }
-  catch (e) { clearTimeout(id); throw e; }
+  const id = setTimeout(() => controller.abort(), 3500);
+  try {
+    const r = await fetch(cleanUrl, { headers: { 'Accept': 'application/json' }, signal: controller.signal });
+    clearTimeout(id);
+    if (!r.ok) return null;
+    const all = await r.json();
+    return (all && key) ? (all[key] || null) : all;
+  } catch (e) { clearTimeout(id); return null; }
 }
+
+async function cloudSave(url, data) {
+  const parts = url.split('#');
+  const cleanUrl = parts[0], key = parts[1];
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), 3500);
+  try {
+    const cur = (await cloudGet(cleanUrl)) || {};
+    if (key) cur[key] = data;
+    await fetch(cleanUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(key ? cur : data),
+      signal: controller.signal
+    });
+    clearTimeout(id);
+  } catch (e) { clearTimeout(id); }
+}
+
 
 async function fetchVKUser() {
   if (!window.vkBridge) return;
@@ -142,7 +169,6 @@ async function fetchVKUser() {
   };
   document.head.appendChild(s);
 })();
-// === МАГАЗИН КРИСТАЛЛОВ (100 / 350 / 900 / 5000) И СКИДКИ ===
 const SHOP_TARIFFS = [
   { id: 'crystals_100', amt: 100, votes: 7, desc: 'Хватит на 2 трека', hit: false },
   { id: 'crystals_350', amt: 350, votes: 20, desc: 'Хит! 7 треков', hit: true },
@@ -167,24 +193,20 @@ function getActiveDiscount() {
 }
 
 async function syncCloudBank() {
-  try {
-    const res = await fetchWithTimeout(BANK_URL, {}, 2000);
-    if (res.ok) {
-      const bank = await res.json();
-      const rec = bank && bank[playerProfile.id];
-      if (rec && CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s) CrystalVault.setVerified(rec.v);
-    }
-  } catch (e) {}
+  const bank = await cloudGet(BANK_URL);
+  if (bank && bank[playerProfile.id]) {
+    const rec = bank[playerProfile.id];
+    if (CrystalVault.signForCloud(playerProfile.id, rec.v) === rec.s) CrystalVault.setVerified(rec.v);
+  }
 }
 
 async function addCrystalsToUser(targetUid, delta) {
-  let bank = {};
-  try { const res = await fetchWithTimeout(BANK_URL, {}, 2000); if (res.ok) bank = (await res.json()) || {}; } catch (e) {}
+  let bank = (await cloudGet(BANK_URL)) || {};
   const prev = (bank[targetUid] && CrystalVault.signForCloud(targetUid, bank[targetUid].v) === bank[targetUid].s) ? bank[targetUid].v : 0;
   const nextVal = Math.max(0, prev + Math.floor(delta));
   bank[targetUid] = { v: nextVal, s: CrystalVault.signForCloud(targetUid, nextVal) };
   if (targetUid === playerProfile.id) CrystalVault.setVerified(nextVal);
-  try { await fetchWithTimeout(BANK_URL, { method: 'POST', body: JSON.stringify(bank) }, 2000); } catch (e) {}
+  await cloudSave(BANK_URL, bank);
   return nextVal;
 }
 
@@ -213,8 +235,14 @@ async function buyCrystalPack(itemId, amount) {
     .then(async d => { if (d && d.status === 'success') { await addCrystalsToUser(playerProfile.id, amount); alert('Начислено ' + amount + ' 💎!'); } })
     .catch(() => alert('Оплата отменена.'));
 }
+function getLocalDateStrings() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return { todayStr: y + '-' + m + '-' + d, monthKey: y + '-' + m };
+}
 
-// === СЛУЧАЙНЫЙ КАЛЕНДАРЬ НАГРАД НА 30 ДНЕЙ (ОБНОВЛЯЕТСЯ КАЖДЫЙ МЕСЯЦ) ===
 function buildMonthlyRewards(monthKey) {
   let seed = 0;
   for (let i = 0; i < monthKey.length; i++) seed = (seed * 31 + monthKey.charCodeAt(i)) >>> 0;
@@ -237,15 +265,15 @@ function buildMonthlyRewards(monthKey) {
 }
 
 function getDailyState() {
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
-  const monthKey = todayStr.slice(0, 7);
-  let st = { month: monthKey, day: 1, lastClaim: '' };
+  const { todayStr, monthKey } = getLocalDateStrings();
+  let st = { month: monthKey, claimedCount: 0, lastClaim: '' };
   try {
-    const raw = JSON.parse(localStorage.getItem('cm_daily_' + playerProfile.id));
-    if (raw && raw.month === monthKey && raw.day) st = raw;
+    const raw = JSON.parse(localStorage.getItem('cm_daily_v2_' + playerProfile.id));
+    if (raw && raw.month === monthKey && typeof raw.claimedCount === 'number') st = raw;
   } catch (e) {}
-  return { ...st, todayStr, monthKey, claimedToday: st.lastClaim === todayStr, rewards: buildMonthlyRewards(monthKey) };
+  const claimedToday = st.lastClaim === todayStr;
+  const activeDay = claimedToday ? st.claimedCount : Math.min(30, st.claimedCount + 1);
+  return { ...st, todayStr, monthKey, claimedToday, activeDay, rewards: buildMonthlyRewards(monthKey) };
 }
 
 function openDaily() {
@@ -255,33 +283,34 @@ function openDaily() {
   for (let d = 1; d <= 30; d++) {
     const rw = st.rewards[d - 1];
     const isGem = rw.type === 'gem';
-    const isDone = d < st.day || (d === st.day && st.claimedToday);
-    const isToday = d === st.day && !st.claimedToday;
+    const isDone = d <= st.claimedCount;
+    const isToday = d === st.activeDay && !st.claimedToday;
     html += '<div class="day-cell' + (isGem ? ' gem' : '') + (isDone ? ' done' : '') + (isToday ? ' today' : '') + '"><span style="color:#a0a8c0;">День ' + d + '</span><b style="color:' + (isGem ? '#7dd3fc' : '#ffd166') + ';">' + (isDone ? '✅' : rw.label) + '</b></div>';
   }
   grid.innerHTML = html;
   if (st.claimedToday) { btn.disabled = true; btn.style.opacity = '0.5'; btn.innerText = 'Сегодня награда получена ✅'; }
-  else { btn.disabled = false; btn.style.opacity = '1'; btn.innerText = 'Забрать награду за День ' + st.day + '!'; }
+  else { btn.disabled = false; btn.style.opacity = '1'; btn.innerText = 'Забрать награду за День ' + st.activeDay + '!'; }
 }
 
 async function claimDailyReward() {
   const st = getDailyState();
   if (st.claimedToday) return;
-  const rw = st.rewards[st.day - 1];
-  const nextDay = st.day >= 30 ? 1 : st.day + 1;
-  localStorage.setItem('cm_daily_' + playerProfile.id, JSON.stringify({ month: st.monthKey, day: nextDay, lastClaim: st.todayStr }));
+  const dayNum = st.activeDay;
+  const rw = st.rewards[dayNum - 1];
+  const nextCount = dayNum >= 30 ? 0 : dayNum;
+  localStorage.setItem('cm_daily_v2_' + playerProfile.id, JSON.stringify({ month: st.monthKey, claimedCount: nextCount, lastClaim: st.todayStr }));
   if (rw.type === 'gem') {
     await addCrystalsToUser(playerProfile.id, rw.val);
-    alert('Поздравляем! Вы получили ' + rw.val + ' 💎 за День ' + st.day + '!');
+    alert('Поздравляем! Вы получили ' + rw.val + ' 💎 за День ' + dayNum + '!');
   } else if (rw.type === 'hammer') {
     if (typeof toggleHammer === 'function') toggleHammer();
-    alert('Подарок за День ' + st.day + ': Бесплатный молоток активирован!');
+    alert('Подарок за День ' + dayNum + ': Бесплатный молоток активирован!');
   } else if (rw.type === 'shake') {
     if (typeof shakeBox === 'function') shakeBox();
-    alert('Подарок за День ' + st.day + ': Бесплатная встряска активирована!');
+    alert('Подарок за День ' + dayNum + ': Бесплатная встряска активирована!');
   } else {
     if (typeof score !== 'undefined') { score += rw.val; updUI(); }
-    alert('Подарок за День ' + st.day + ': +' + rw.val + ' бонусных монет в игру!');
+    alert('Подарок за День ' + dayNum + ': +' + rw.val + ' бонусных монет в игру!');
   }
   openDaily();
 }
@@ -293,7 +322,6 @@ const DJ_TRACKS = [
   { id: 't4', title: 'Chill Lo-Fi Coins', dur: '02:30', url: DJ_HOST + 'mixkit-dreaming-big-31.mp3' },
   { id: 't5', title: 'Epic Boss Battle', dur: '02:12', url: DJ_HOST + 'mixkit-games-worldbeat-466.mp3' }
 ];
-
 const MAX_TRACK_SECONDS = 420;
 
 function stopDJAudio() {
@@ -315,46 +343,42 @@ function toggleDJMute() {
 
 async function forceStopDJTrack() {
   stopDJAudio();
-  try { await fetchWithTimeout(DJ_URL, { method: 'POST', body: JSON.stringify({}) }, 2000); } catch (e) {}
+  await cloudSave(DJ_URL, {});
   alert('Трек принудительно остановлен для всех игроков!');
 }
 
 async function syncDJRadio() {
-  try {
-    const res = await fetchWithTimeout(DJ_URL, {}, 2000);
-    if (!res.ok) return;
-    const dj = await res.json();
-    if (!dj || !dj.trackUrl || !dj.startedAt) { stopDJAudio(); return; }
-    const elapsedSec = (Date.now() - dj.startedAt) / 1000;
-    if (elapsedSec >= MAX_TRACK_SECONDS || elapsedSec < 0) { stopDJAudio(); return; }
+  const dj = await cloudGet(DJ_URL);
+  if (!dj || !dj.trackUrl || !dj.startedAt) { stopDJAudio(); return; }
+  const elapsedSec = (Date.now() - dj.startedAt) / 1000;
+  if (elapsedSec >= MAX_TRACK_SECONDS || elapsedSec < 0) { stopDJAudio(); return; }
 
-    const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
-    const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
-    const stopBtn = document.getElementById('dj-stop-btn');
-    const amIStaff = isDeveloper(playerProfile.vkId, playerProfile.name) || isModerator(playerProfile.vkId);
+  const bar = document.getElementById('dj-bar'), info = document.getElementById('dj-info');
+  const btn = document.getElementById('dj-mute-btn'), eq = document.getElementById('dj-eq');
+  const stopBtn = document.getElementById('dj-stop-btn');
+  const amIStaff = isDeveloper(playerProfile.vkId, playerProfile.name) || isModerator(playerProfile.vkId);
 
-    bar.style.display = 'flex';
-    btn.innerText = djMuted ? '🔇' : '🔊';
-    eq.classList.toggle('paused', djMuted);
-    if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
+  bar.style.display = 'flex';
+  btn.innerText = djMuted ? '🔇' : '🔊';
+  eq.classList.toggle('paused', djMuted);
+  if (stopBtn) stopBtn.style.display = amIStaff ? 'inline-block' : 'none';
 
-    const shoutTxt = dj.shout ? ' — «' + escapeHTML(dj.shout) + '»' : '';
-    info.innerHTML = '🎧 <b>' + escapeHTML(dj.djName) + '</b>: ' + escapeHTML(dj.title) + shoutTxt;
+  const shoutTxt = dj.shout ? ' — «' + escapeHTML(dj.shout) + '»' : '';
+  info.innerHTML = '🎧 <b>' + escapeHTML(dj.djName) + '</b>: ' + escapeHTML(dj.title) + shoutTxt;
 
-    if (currentDjId !== dj.playId) {
-      if (djAudio) { try { djAudio.pause(); } catch (e) {} }
-      currentDjId = dj.playId;
-      djAudio = new Audio(dj.trackUrl);
-      djAudio.volume = 0.45;
-      djAudio.addEventListener('loadedmetadata', () => {
-        if (djAudio && isFinite(djAudio.duration) && djAudio.duration > MAX_TRACK_SECONDS) stopDJAudio();
-      });
-      djAudio.addEventListener('ended', stopDJAudio);
-      if (!djMuted) djAudio.play().catch(() => {});
-      if (djCutoffTimer) clearTimeout(djCutoffTimer);
-      djCutoffTimer = setTimeout(stopDJAudio, (MAX_TRACK_SECONDS - elapsedSec) * 1000);
-    }
-  } catch (e) {}
+  if (currentDjId !== dj.playId) {
+    if (djAudio) { try { djAudio.pause(); } catch (e) {} }
+    currentDjId = dj.playId;
+    djAudio = new Audio(dj.trackUrl);
+    djAudio.volume = 0.45;
+    djAudio.addEventListener('loadedmetadata', () => {
+      if (djAudio && isFinite(djAudio.duration) && djAudio.duration > MAX_TRACK_SECONDS) stopDJAudio();
+    });
+    djAudio.addEventListener('ended', stopDJAudio);
+    if (!djMuted) djAudio.play().catch(() => {});
+    if (djCutoffTimer) clearTimeout(djCutoffTimer);
+    djCutoffTimer = setTimeout(stopDJAudio, (MAX_TRACK_SECONDS - elapsedSec) * 1000);
+  }
 }
 
 function openDJ() {
@@ -381,7 +405,7 @@ async function orderDJTrack(trackId) {
   const payload = { playId: 'dj_' + Date.now(), djName: playerProfile.name, title: tr.title, trackUrl: tr.url, shout: rawShout, startedAt: Date.now() };
   document.getElementById('dj-modal').style.display = 'none';
   document.getElementById('dj-shout').value = '';
-  try { await fetchWithTimeout(DJ_URL, { method: 'POST', body: JSON.stringify(payload) }, 2000); } catch (e) {}
+  await cloudSave(DJ_URL, payload);
   await syncDJRadio();
 }
 function mergeLocalPlayer(list) {
@@ -399,12 +423,12 @@ async function submitGlobalScore(newScore) {
   if (newScore <= 0) return;
   fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
   localStorage.setItem('cm_cached_lb', JSON.stringify(fullLeaderboard));
-  try {
-    let list = new Array(); const res = await fetchWithTimeout(LB_URL, {}, 2000);
-    if (res.ok) list = await res.json(); if (!Array.isArray(list)) list = new Array();
-    list = mergeLocalPlayer(list); fullLeaderboard = list; localStorage.setItem('cm_cached_lb', JSON.stringify(list));
-    await fetchWithTimeout(LB_URL, { method: 'POST', body: JSON.stringify(list) }, 2000);
-  } catch (e) {}
+  const data = await cloudGet(LB_URL);
+  let list = (data && Array.isArray(data.items)) ? data.items : (Array.isArray(data) ? data : new Array());
+  list = mergeLocalPlayer(list);
+  fullLeaderboard = list;
+  localStorage.setItem('cm_cached_lb', JSON.stringify(list));
+  await cloudSave(LB_URL, { items: list });
 }
 
 function updateMyPositionBanner(list) {
@@ -442,30 +466,17 @@ function renderLeaderboardList(list) {
 
 async function refreshLeaderboardData() {
   const updEl = document.getElementById('lb-updated'); fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
-  try {
-    let list = new Array(); const res = await fetchWithTimeout(LB_URL, {}, 2000);
-    if (res.ok) list = await res.json();
-    if (Array.isArray(list)) { fullLeaderboard = mergeLocalPlayer(list); localStorage.setItem('cm_cached_lb', JSON.stringify(fullLeaderboard)); }
-  } catch (e) {}
+  const data = await cloudGet(LB_URL);
+  const list = (data && Array.isArray(data.items)) ? data.items : (Array.isArray(data) ? data : null);
+  if (list) { fullLeaderboard = mergeLocalPlayer(list); localStorage.setItem('cm_cached_lb', JSON.stringify(fullLeaderboard)); }
   const now = new Date();
   if (updEl) updEl.innerText = 'Обновлено в ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   if (document.getElementById('lb-modal').style.display === 'flex') renderLeaderboardList(fullLeaderboard);
 }
 
-async function openLeaderboard() {
-  closeChat();
-  document.getElementById('shop-modal').style.display = 'none';
-  document.getElementById('lb-modal').style.display = 'flex';
-  fullLeaderboard = mergeLocalPlayer(fullLeaderboard);
-  renderLeaderboardList(fullLeaderboard);
-  await refreshLeaderboardData();
-}
+async function openLeaderboard() { closeChat(); document.getElementById('shop-modal').style.display = 'none'; document.getElementById('lb-modal').style.display = 'flex'; fullLeaderboard = mergeLocalPlayer(fullLeaderboard); renderLeaderboardList(fullLeaderboard); await refreshLeaderboardData(); }
 
-setInterval(() => {
-  syncDJRadio();
-  refreshLeaderboardData();
-  if (document.getElementById('chat-modal').style.display === 'flex') refreshChat();
-}, 15000);
+setInterval(() => { syncDJRadio(); refreshLeaderboardData(); if (document.getElementById('chat-modal').style.display === 'flex') refreshChat(); }, 15000);
 
 const EMOJI_LIST = new Array('😀','😂','🤣','😎','😍','🥳','🤯','😱','😭','😡','🤔','🫡','🤝','👍','👎','👏','🔥','👑','💰','💎','🏆','🚀','⚡','💣','❤️','💔','💯','🎉','🍀','🐉','🥇','💩');
 document.getElementById('emoji-picker').innerHTML = EMOJI_LIST.map(em => '<button class="emoji-btn" onclick="addEmoji(\'' + em + '\')">' + em + '</button>').join('');
@@ -473,13 +484,11 @@ function toggleEmojiPicker() { const g = document.getElementById('emoji-picker')
 function addEmoji(em) { const i = document.getElementById('chat-input'); if (i && i.value.length < 118) { i.value += em; i.focus(); } }
 
 async function syncModData() {
-  try {
-    const res = await fetchWithTimeout(MOD_URL, {}, 2000);
-    if (res.ok) { const data = await res.json(); if (data && Array.isArray(data.mods)) { modData = { mods: data.mods, bans: data.bans || {}, promo: data.promo || { title: '', pct: 0 } }; localStorage.setItem('cm_cached_mod', JSON.stringify(modData)); } }
-  } catch (e) {}
+  const data = await cloudGet(MOD_URL);
+  if (data && Array.isArray(data.mods)) { modData = { mods: data.mods, bans: data.bans || {}, promo: data.promo || { title: '', pct: 0 } }; localStorage.setItem('cm_cached_mod', JSON.stringify(modData)); }
   checkMyMuteState();
 }
-async function saveModData() { localStorage.setItem('cm_cached_mod', JSON.stringify(modData)); try { await fetchWithTimeout(MOD_URL, { method: 'POST', body: JSON.stringify(modData) }, 2000); } catch (e) {} }
+async function saveModData() { localStorage.setItem('cm_cached_mod', JSON.stringify(modData)); await cloudSave(MOD_URL, modData); }
 
 function checkMyMuteState() {
   const adminBtn = document.getElementById('admin-panel-btn'), amIDev = isDeveloper(playerProfile.vkId, playerProfile.name);
@@ -514,8 +523,7 @@ function renderChatMessages(msgs) {
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
-
-async function deleteChatMsg(idx) { chatHistory.splice(idx, 1); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); renderChatMessages(chatHistory); try { await fetchWithTimeout(CHAT_URL, { method: 'POST', body: JSON.stringify(chatHistory) }, 2000); } catch (e) {} }
+async function deleteChatMsg(idx) { chatHistory.splice(idx, 1); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); renderChatMessages(chatHistory); await cloudSave(CHAT_URL, { items: chatHistory }); }
 function openPunishModal(id, vkId, name) { punishTarget = { id, vkId, name }; document.getElementById('punish-target-name').innerText = name; document.getElementById('make-mod-btn').style.display = (isDeveloper(playerProfile.vkId, playerProfile.name) && vkId) ? 'block' : 'none'; document.getElementById('punish-modal').style.display = 'flex'; }
 async function applyMute(min) { if (!punishTarget) return; const until = Date.now() + min * 60000; modData.bans[punishTarget.id] = { name: punishTarget.name, vkId: punishTarget.vkId, until }; if (punishTarget.vkId) modData.bans['vk_' + punishTarget.vkId] = { name: punishTarget.name, vkId: punishTarget.vkId, until }; document.getElementById('punish-modal').style.display = 'none'; await saveModData(); alert('Заблокирован!'); }
 async function promoteToMod() { if (!punishTarget || !punishTarget.vkId) return; if (!modData.mods.some(m => Number(m.vkId) === Number(punishTarget.vkId))) modData.mods.push({ vkId: Number(punishTarget.vkId), name: punishTarget.name }); document.getElementById('punish-modal').style.display = 'none'; await saveModData(); renderChatMessages(chatHistory); }
@@ -533,7 +541,13 @@ async function addModById() { const inp = document.getElementById('new-mod-id'),
 async function removeMod(idx) { modData.mods.splice(idx, 1); await saveModData(); renderAdminLists(); renderChatMessages(chatHistory); }
 async function unbanUser(key) { delete modData.bans[key]; await saveModData(); renderAdminLists(); }
 
-async function refreshChat() { await syncModData(); try { const res = await fetchWithTimeout(CHAT_URL, {}, 2000); if (res.ok) { const d = await res.json(); if (Array.isArray(d)) { chatHistory = d.slice(-50); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); } } } catch (e) {} renderChatMessages(chatHistory); }
+async function refreshChat() {
+  await syncModData();
+  const data = await cloudGet(CHAT_URL);
+  const list = (data && Array.isArray(data.items)) ? data.items : (Array.isArray(data) ? data : null);
+  if (list) { chatHistory = list.slice(-50); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); }
+  renderChatMessages(chatHistory);
+}
 async function openChat() { document.getElementById('lb-modal').style.display = 'none'; document.getElementById('shop-modal').style.display = 'none'; document.getElementById('chat-modal').style.display = 'flex'; fullLeaderboard = mergeLocalPlayer(fullLeaderboard); renderChatMessages(chatHistory); await refreshChat(); if (!chatPollTimer) chatPollTimer = setInterval(refreshChat, 8000); }
 function closeChat() { document.getElementById('chat-modal').style.display = 'none'; document.getElementById('emoji-picker').style.display = 'none'; if (chatPollTimer) { clearInterval(chatPollTimer); chatPollTimer = null; } }
 
@@ -547,40 +561,26 @@ async function sendChatMessage() {
   if (!amIStaff && btn) {
     let sec = 10; btn.disabled = true; btn.style.opacity = '0.5'; btn.innerText = sec;
     if (chatCooldownTimer) clearInterval(chatCooldownTimer);
-    chatCooldownTimer = setInterval(() => {
+    chatCooldownTimer = setInterval(function() {
       sec--;
-      if (sec <= 0) { clearInterval(chatCooldownTimer); btn.disabled = false; btn.style.opacity = '1'; btn.innerText = '>'; }
+      if (sec <= 0) { clearInterval(chatCooldownTimer); btn.disabled = false; btn.style.opacity = '1'; btn.innerText = 'OK'; }
       else btn.innerText = sec;
     }, 1000);
   }
-  const now = new Date();
-  const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const now = new Date(), timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   const msgObj = { id: playerProfile.id, vkId: playerProfile.vkId, name: playerProfile.name, photo: playerProfile.photo, sex: playerProfile.sex, text: text, time: timeStr };
-  chatHistory.push(msgObj);
-  chatHistory = chatHistory.slice(-50);
-  localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory));
-  renderChatMessages(chatHistory);
-  try {
-    let rem = new Array();
-    const r = await fetchWithTimeout(CHAT_URL, {}, 2000);
-    if (r.ok) rem = await r.json();
-    if (!Array.isArray(rem)) rem = new Array();
-    rem.push(msgObj);
-    await fetchWithTimeout(CHAT_URL, { method: 'POST', body: JSON.stringify(rem.slice(-50)) }, 2000);
-  } catch (e) {}
+  chatHistory.push(msgObj); chatHistory = chatHistory.slice(-50); localStorage.setItem('cm_cached_chat', JSON.stringify(chatHistory)); renderChatMessages(chatHistory);
+  const data = await cloudGet(CHAT_URL);
+  let rem = (data && Array.isArray(data.items)) ? data.items : (Array.isArray(data) ? data : new Array());
+  rem.push(msgObj);
+  await cloudSave(CHAT_URL, { items: rem.slice(-50) });
 }
 
-function runWithAd(cb) {
-  if (!isVK || !window.vkBridge) { cb(); return; }
-  vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'reward' }).then(d => { if (d.result) cb(); }).catch(() => alert('Реклама недоступна.'));
-}
-
+function runWithAd(cb) { if (!isVK || !window.vkBridge) { cb(); return; } vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'reward' }).then(function(d) { if (d.result) cb(); }).catch(function() { alert('Реклама недоступна.'); }); }
 function shareScore() {
-  const r = (typeof RANKS !== 'undefined' && RANKS[curRankIdx]) ? ' (' + RANKS[curRankIdx].title + ')' : '';
-  const s = formatBigNumber(Math.max(score, best));
-  const url = 'https://vk.com' + '/app54955710';
+  const r = (typeof RANKS !== 'undefined' && RANKS[curRankIdx]) ? ' (' + RANKS[curRankIdx].title + ')' : '', s = formatBigNumber(Math.max(score, best)), url = 'https://vk.com' + '/app54955710';
   const txt = 'Мой рекорд в игре «Эволюция Монет» — ' + s + ' очков' + r + '! Сможешь обогнать меня?';
   const shareHref = 'https://vk.com' + '/share.php?url=' + encodeURIComponent(url) + '&title=' + encodeURIComponent(txt);
-  if (isVK && window.vkBridge) vkBridge.send('VKWebAppShowWallPostBox', { message: txt, attachments: url }).catch(() => window.open(shareHref, '_blank'));
+  if (isVK && window.vkBridge) vkBridge.send('VKWebAppShowWallPostBox', { message: txt, attachments: url }).catch(function() { window.open(shareHref, '_blank'); });
   else window.open(shareHref, '_blank');
 }
