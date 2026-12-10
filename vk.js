@@ -1,4 +1,4 @@
-const DEV_VK_ID = 0;
+const DEV_VK_ID = 437213734;
 const DEV_NAME = 'Марсель Емельянов';
 const isVK = window.location.search.includes('vk_app_id') || window.parent !== window;
 const DEFAULT_AVA = 'https://vk.com' + '/images/camera_100.png';
