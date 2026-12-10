@@ -149,11 +149,13 @@ async function fetchVKUser() {
       localStorage.setItem('cm_player_sex', String(playerProfile.sex)); localStorage.setItem('cm_player_bdate', playerProfile.bdate);
       CrystalVault.loadLocal();
       const st = await vkBridge.send('VKWebAppStorageGet', { keys: ['cm_crystals'] }).catch(() => null);
-      if (st && st.keys && st.keys[0] && st.keys[0].value) {
+      if (st && st.keys && st.keys[0]) {
         const vkVal = Number(st.keys[0].value) || 0;
         if (vkVal > CrystalVault.get()) CrystalVault.setVerified(vkVal);
+        else if (CrystalVault.get() > vkVal) {
+          vkBridge.send('VKWebAppStorageSet', { key: 'cm_crystals', value: String(CrystalVault.get()) }).catch(() => {});
+        }
       }
-    }
   } catch (e) {}
 }
 
