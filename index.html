@@ -350,6 +350,12 @@
         <h2 style="margin:0 0 4px;color:#e879f9;font-size:17px;">🎧 Диджей на весь сервер</h2>
         <div style="font-size:10.5px;color:#a0a8c0;margin-bottom:6px;">Стоимость: <b style="color:#7dd3fc;">50 💎</b> • Лимит трека: <b style="color:#ffd166;">до 7 минут</b></div>
         <input id="dj-shout" type="text" maxlength="45" placeholder="Ваше послание всем игрокам (необязательно)..." style="padding:7px 9px;border-radius:8px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11.5px;user-select:text;">
+
+<div style="display:flex;gap:4px;margin-top:6px;">
+  <input id="dj-search-inp" type="text" placeholder="Поиск трека или артиста (Phonk, Miyagi, Rammstein)..." onkeydown="if(event.key==='Enter') searchRealTracks()" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid #4a5173;background:#1f2235;color:#fff;font-size:11.5px;user-select:text;">
+  <button onclick="searchRealTracks()" style="flex:none;padding:0 12px;background:#38bdf8;color:#1a1c2c;font-size:12px;border-radius:8px;">🔍</button>
+</div>
+
         <div id="dj-list"></div>
         <button onclick="document.getElementById('dj-modal').style.display='none'" style="background:#3b4262;color:#fff;padding:8px;flex:none;">Закрыть пульт</button>
       </div>
@@ -422,8 +428,8 @@
     <button id="chat-btn" onclick="openChat()">💬 Чат</button>
     <button id="rst" onclick="resetGame()">🔄</button>
   </div>
-<script src="vk.js?v=18"></script>
-<script src="game.js?v=18"></script>
+<script src="vk.js?v=19"></script>
+<script src="game.js?v=19"></script>
 
 </body>
 </html>
