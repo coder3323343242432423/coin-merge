@@ -488,7 +488,7 @@ function renderDJTracksList() {
   const btnText = isBusy ? 'В очередь 50 💎' : '50 💎';
   listEl.innerHTML = currentSearchTracks.map(function(tr, idx) {
     const imgHtml = tr.cover ? '<img src="' + tr.cover + '" style="width:32px;height:32px;border-radius:6px;object-fit:cover;flex-shrink:0;">' : '';
-    return '<div class="dj-track" style="gap:8px;">' + imgHtml + '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(tr.title) + '</div><div style="font-size:10px;color:#34d399;">(tr.isFull ? 'Полный трек • ' : 'Фрагмент • ') + tr.dur + '</div></div><button onclick="orderDJTrack(' + idx + ')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11px;border-radius:8px;">' + btnText + '</button></div>';
+    return '<div class="dj-track" style="gap:8px;">' + imgHtml + '<div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(tr.title) + '</div><div style="font-size:10px;color:#34d399;">' + (tr.isFull ? 'Полный трек • ' : 'Фрагмент • ') + tr.dur + ' + '</div></div><button onclick="orderDJTrack(' + idx + ')" style="flex:none;padding:6px 10px;background:#c084fc;color:#1a1c2c;font-size:11px;border-radius:8px;">' + btnText + '</button></div>';
   }).join('');
 }
 
