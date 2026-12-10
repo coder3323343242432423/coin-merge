@@ -149,7 +149,7 @@ async function fetchVKUser() {
       localStorage.setItem('cm_player_name', playerProfile.name); localStorage.setItem('cm_player_photo', playerProfile.photo);
       localStorage.setItem('cm_player_sex', String(playerProfile.sex)); localStorage.setItem('cm_player_bdate', playerProfile.bdate);
       CrystalVault.loadLocal();
-      if (CrystalVault.get() > 0) addCrystalsToUser(playerProfile.id, 0);
+      // sync via syncCloudBank
       const st = await vkBridge.send('VKWebAppStorageGet', { keys: ['cm_crystals'] }).catch(() => null);
       if (st && st.keys && st.keys[0]) {
         const vkVal = Number(st.keys[0].value) || 0;
@@ -655,7 +655,7 @@ async function refreshLeaderboardData() {
 
 async function openLeaderboard() { closeChat(); document.getElementById('shop-modal').style.display = 'none'; document.getElementById('lb-modal').style.display = 'flex'; fullLeaderboard = mergeLocalPlayer(fullLeaderboard); renderLeaderboardList(fullLeaderboard); await refreshLeaderboardData(); }
 
-setInterval(() => { syncDJRadio(); refreshLeaderboardData(); if (document.getElementById('chat-modal').style.display === 'flex') refreshChat(); }, 15000);
+setInterval(() => { syncDJRadio(); syncCloudBank(); refreshLeaderboardData(); if (document.getElementById('chat-modal').style.display === 'flex') refreshChat(); }, 15000);
 const EMOJI_LIST = new Array('😀','😂','🤣','😎','😍','🥳','🤯','😱','😭','😡','🤔','🫡','🤝','👍','👎','👏','🔥','👑','💰','💎','🏆','🚀','⚡','💣','❤️','💔','💯','🎉','🍀','🐉','🥇','💩');
 document.getElementById('emoji-picker').innerHTML = EMOJI_LIST.map(em => '<button class="emoji-btn" onclick="addEmoji(\'' + em + '\')">' + em + '</button>').join('');
 function toggleEmojiPicker() { const g = document.getElementById('emoji-picker'); g.style.display = g.style.display === 'grid' ? 'none' : 'grid'; }
