@@ -340,7 +340,7 @@ async function claimDailyReward() {
   openDaily();
 }
 
-const ITUNES_API = 'https://itunes.' + 'https://apple.com';
+const ITUNES_API = 'https://itunes.' + 'apple' + '.com/search?term=';
 let currentSearchTracks = new Array();
 const MAX_TRACK_SECONDS = 420;
 
@@ -417,22 +417,37 @@ function renderDJTracksList() {
   }).join('');
 }
 
-async function searchRealTracks(customQuery) {
+function searchRealTracks(customQuery) {
   const inp = document.getElementById('dj-search-inp');
   const q = (customQuery || (inp && inp.value.trim()) || 'Phonk hits');
   const listEl = document.getElementById('dj-list');
   listEl.innerHTML = '<div style="color:#7dd3fc;text-align:center;padding:15px;font-size:12px;">🔍 Ищем треки...</div>';
-  try {
-    const res = await fetch(ITUNES_API + encodeURIComponent(q) + '&media=music&entity=song&limit=15');
-    const data = await res.json();
-    currentSearchTracks = (data.results || []).filter(function(x) { return x.previewUrl; }).map(function(x) {
+
+  const cbName = 'itunesCb_' + Date.now();
+  const script = document.createElement('script');
+
+  window[cbName] = function(data) {
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+    currentSearchTracks = (data && data.results ? data.results : []).filter(function(x) { return x.previewUrl; }).map(function(x) {
       const sec = Math.round((x.trackTimeMillis || 180000) / 1000);
       const durStr = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
       return { id: String(x.trackId), title: x.artistName + ' — ' + x.trackName, dur: durStr, url: x.previewUrl, cover: x.artworkUrl60 || '' };
     });
-  } catch (e) { currentSearchTracks = new Array(); }
-  renderDJTracksList();
+    renderDJTracksList();
+  };
+
+  script.onerror = function() {
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+    currentSearchTracks = new Array();
+    renderDJTracksList();
+  };
+
+  script.src = 'https://itunes.' + 'apple' + '.com/search?term=' + encodeURIComponent(q) + '&country=RU&media=music&entity=song&limit=15&callback=' + cbName;
+  document.body.appendChild(script);
 }
+
 
 function openDJ() {
   document.getElementById('dj-modal').style.display = 'flex';
