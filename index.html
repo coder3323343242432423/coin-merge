@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Эволюция Монет — ВК</title>
+  <link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+  <div class="top">
+    <div class="stat">Монеты<span id="sc">0</span></div>
+    <div class="stat">Рекорд<span id="bs">0</span></div>
+    <div class="next">Следующая<div id="next-p"></div></div>
+  </div>
+  <div class="evo" id="evo-bar"></div>
+  <div id="wrap">
+    <canvas id="cv" width="372" height="496"></canvas>
+    <div id="over">
+      <h2 style="color:#ff5a5f;margin:0 0 10px">Стакан переполнен!</h2>
+      <p style="font-size:18px;margin:0 0 16px">Результат: <b id="fsc">0</b></p>
+      <button onclick="shareScore()" style="background:#4bb34b;color:#fff;flex:none;padding:12px 22px;margin-bottom:10px">📢 Поделиться рекордом</button>
+      <button onclick="resetGame()" style="background:#fcbf49;color:#1a1c2c;flex:none;padding:12px 26px">Играть снова</button>
+    </div>
+  </div>
+  <div class="btns">
+    <button id="shake" onclick="runWithAd(shakeBox)">⚡ Встряхнуть</button>
+    <button id="hammer" onclick="runWithAd(toggleHammer)">🔨 Удалить</button>
+    <button id="rst" onclick="resetGame()">🔄</button>
+  </div>
+  <script src="vk.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
